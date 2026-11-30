@@ -95,7 +95,7 @@ function Goals({ toast }: { toast: (s: string) => void }) {
   const [amt, setAmt] = useState('');
   return (
     <>
-      <p className="muted">存到目標時，會得到 100 橡果幣獎勵 🎉</p>
+      <p className="muted">存到目標時，會得到 100 金幣獎勵 🎉</p>
       {goals.map((g) => (
         <div key={g.id} className="card list-card">
           <div className="lc-head" onClick={() => setEdit(g)}>
@@ -160,7 +160,7 @@ function Goals({ toast }: { toast: (s: string) => void }) {
                 }
               });
               setDeposit(null);
-              toast(reached ? '🎉 目標達成！獲得 100 橡果幣' : '存好了！');
+              toast(reached ? '🎉 目標達成！獲得 100 金幣' : '存好了！');
             }}
           >
             確定

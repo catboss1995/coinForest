@@ -71,7 +71,7 @@ export default function Quiz({ onEnd }: { onEnd: (score: number) => void }) {
     <div className="game quiz">
       <div className="hud">
         <span>第 {i + 1}/{qs.length} 題</span>
-        <span>🌰 {score}</span>
+        <span>🪙 {score}</span>
       </div>
       <div className="card">
         <h3>{q.q}</h3>

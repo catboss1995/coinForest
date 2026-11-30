@@ -102,7 +102,7 @@ function ArtUploader() {
       </div>
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
       <Field label="名字">
-        <input value={pet.name} maxLength={10} onChange={(e) => update((s) => { s.pet.name = e.target.value || '栗栗'; })} />
+        <input value={pet.name} maxLength={10} onChange={(e) => update((s) => { s.pet.name = e.target.value || '墨墨'; })} />
       </Field>
     </section>
   );

@@ -69,16 +69,16 @@ export function rewardForLogging(s: State, count: number): Reward {
 }
 
 export const FOODS = [
-  { id: 'acorn', name: '橡果', icon: '🌰', price: 5, full: 15, mood: 2 },
-  { id: 'apple', name: '蘋果', icon: '🍎', price: 12, full: 30, mood: 6 },
-  { id: 'berry', name: '莓果派', icon: '🥧', price: 25, full: 45, mood: 15 },
+  { id: 'nuts', name: '堅果', icon: '🥜', price: 5, full: 15, mood: 2 },
+  { id: 'berry', name: '藍莓', icon: '🫐', price: 12, full: 30, mood: 6 },
+  { id: 'fries', name: '薯條', icon: '🍟', price: 25, full: 45, mood: 15 },
   { id: 'cake', name: '森林蛋糕', icon: '🍰', price: 40, full: 60, mood: 30 },
 ];
 
 export function feed(foodId: string): string | null {
   const f = FOODS.find((x) => x.id === foodId)!;
   const s = getState();
-  if (s.pet.coins < f.price) return '橡果幣不夠喔，去記帳或玩小遊戲賺一點吧！';
+  if (s.pet.coins < f.price) return '金幣不夠喔，去記帳或玩小遊戲賺一點吧！';
   if (s.pet.fullness >= 98) return `${s.pet.name}已經吃不下了～`;
   update((d) => {
     d.pet.coins -= f.price;
@@ -125,7 +125,7 @@ export function greeting(s: State): string {
   const p = s.pet;
   const m = petMood(p);
   const h = new Date().getHours();
-  if (m === 'hungry') return pick(['肚子咕嚕咕嚕叫…可以給我一顆橡果嗎？', '好餓喔～記個帳換點吃的吧！']);
+  if (m === 'hungry') return pick(['肚子咕嚕咕嚕叫…可以給我一點堅果嗎？', '好餓喔～記個帳換點吃的吧！']);
   if (m === 'sleepy') return pick(['呼…好睏…', 'Zzz… 明天也要記帳喔…']);
   const st = streak(s);
   if (st >= 3 && Math.random() < 0.4) return `我們已經連續記帳 ${st} 天了！森林越來越茂密 🌳`;
@@ -162,9 +162,9 @@ export function replyForTx(s: State, items: { item: string; amount: number; kind
       else parts.push(`${label}還剩 ${Math.round(st.left)} 元。`);
     }
   }
-  if (r.firstToday) parts.push(`今天第一筆！森林種下一棵新樹 🌱 +${r.coins} 🌰`);
-  else parts.push(`+${r.coins} 🌰`);
-  if (r.firstToday && r.streak > 0 && r.streak % 7 === 0) parts.push(`連續 ${r.streak} 天！獎勵 50 橡果幣 🎉`);
+  if (r.firstToday) parts.push(`今天第一筆！森林種下一棵新樹 🌱 +${r.coins} 🪙`);
+  else parts.push(`+${r.coins} 🪙`);
+  if (r.firstToday && r.streak > 0 && r.streak % 7 === 0) parts.push(`連續 ${r.streak} 天！獎勵 50 金幣 🎉`);
   if (r.levelUp) parts.push(`✨ ${p.name}升級了！現在是 Lv.${level(p.xp)}`);
   return parts.join('\n');
 }

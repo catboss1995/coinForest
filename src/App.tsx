@@ -21,7 +21,7 @@ const TABS = [
 ];
 
 function Onboarding() {
-  const [name, setName] = useState('栗栗');
+  const [name, setName] = useState('墨墨');
   const [wallet, setWallet] = useState('我的錢包');
   const [initial, setInitial] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -30,9 +30,9 @@ function Onboarding() {
     <div className="onboarding">
       <Pet mood="happy" size={170} />
       <h1>歡迎來到金幣森林</h1>
-      <p className="muted">每天記帳，就能養大你的小動物、種出一片森林 🌳</p>
+      <p className="muted">每天記帳，小烏鴉就會幫你收集亮晶晶的金幣，還會長出一片森林 🌳</p>
       <label className="field">
-        <span>幫小動物取個名字</span>
+        <span>幫小烏鴉取個名字</span>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={10} />
       </label>
       <button className="btn ghost block" onClick={() => file.current?.click()}>
@@ -66,7 +66,7 @@ function Onboarding() {
         onClick={() =>
           update((s) => {
             s.onboarded = true;
-            s.pet.name = name.trim() || '栗栗';
+            s.pet.name = name.trim() || '墨墨';
             s.wallets[0].name = wallet.trim() || '我的錢包';
             s.wallets[0].initial = +initial || 0;
             s.pet.lastTick = Date.now();

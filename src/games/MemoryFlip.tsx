@@ -54,12 +54,12 @@ export default function MemoryFlip({ onEnd }: { onEnd: (score: number) => void }
           const shown = open.includes(i) || found.has(c.icon);
           return (
             <button key={i} className={`flip ${shown ? 'shown' : ''} ${found.has(c.icon) ? 'found' : ''}`} onClick={() => flip(i)} aria-label={shown ? c.icon : '卡片'}>
-              <span>{shown ? c.icon : '🌰'}</span>
+              <span>{shown ? c.icon : '🪶'}</span>
             </button>
           );
         })}
       </div>
-      <p className="muted center">翻出兩張一樣的類別卡！越少步數橡果越多。</p>
+      <p className="muted center">翻出兩張一樣的類別卡！越少步數金幣越多。</p>
     </div>
   );
 }

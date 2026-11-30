@@ -7,7 +7,7 @@ import { getState, useStore } from '../store';
 import { today } from '../utils';
 
 const LIST = [
-  { id: 'catch', icon: '🧺', name: '接橡果', desc: '滑動接住掉下來的橡果，小心帳單！', minFull: 10 },
+  { id: 'catch', icon: '✨', name: '接金幣', desc: '烏鴉最愛亮晶晶！接住金幣，小心帳單！', minFull: 10 },
   { id: 'flip', icon: '🃏', name: '類別翻翻樂', desc: '記憶力大考驗，配對相同類別卡', minFull: 10 },
   { id: 'quiz', icon: '🧠', name: '記帳小問答', desc: '從你自己的記帳紀錄出題！', minFull: 10 },
 ] as const;
@@ -24,7 +24,7 @@ export default function Games({ toast }: { toast: (s: string) => void }) {
     const r = gameReward(score * mult);
     setPlaying(null);
     const name = getState().pet.name;
-    setResult(r.capped ? `得分 ${score}！今天的獎勵次數用完了，但${name}玩得很開心 💕` : `得分 ${score}！獲得 🌰 ${r.coins} 橡果幣，${name}心情變好了！`);
+    setResult(r.capped ? `得分 ${score}！今天的獎勵次數用完了，但${name}玩得很開心 💕` : `得分 ${score}！獲得 🪙 ${r.coins} 金幣，${name}心情變好了！`);
   }, []);
   const endCatch = useCallback((s: number) => end(s, 0.6), [end]);
   const endFlip = useCallback((s: number) => end(s, 1), [end]);
@@ -38,7 +38,7 @@ export default function Games({ toast }: { toast: (s: string) => void }) {
     <div className="page games">
       <h1>小遊戲</h1>
       <p className="muted">
-        玩遊戲會讓{pet.name}心情變好，但也會消耗一點飽足度。今天還有 {Math.max(0, MAX_REWARDED_GAMES - played)} 次橡果獎勵。
+        玩遊戲會讓{pet.name}心情變好，但也會消耗一點飽足度。今天還有 {Math.max(0, MAX_REWARDED_GAMES - played)} 次金幣獎勵。
       </p>
       {result && <div className="card result">{result}</div>}
       {LIST.map((g) => (

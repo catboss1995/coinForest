@@ -75,7 +75,7 @@ export default function Chat({ go }: { go: (t: string) => void }) {
     });
     push([
       { from: 'me', text: t },
-      { from: 'pet', text: settings.petReplies ? reply : reply.split('\n').filter((l) => /🌰|升級|預算/.test(l)).join('\n') || '記好了！', txIds: ids },
+      { from: 'pet', text: settings.petReplies ? reply : reply.split('\n').filter((l) => /🪙|升級|預算/.test(l)).join('\n') || '記好了！', txIds: ids },
     ]);
     setAnim('bounce');
     setTimeout(() => setAnim('idle'), 700);

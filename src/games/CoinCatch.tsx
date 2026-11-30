@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getArt } from '../store';
-import { squirrelSvg, svgDataUrl } from '../components/Pet';
+import { artFor } from '../components/Pet';
 
 interface Drop {
   x: number;
@@ -28,7 +28,7 @@ export default function CoinCatch({ onEnd }: { onEnd: (score: number) => void })
     ctx.scale(dpr, dpr);
 
     const img = new Image();
-    img.src = getArt().normal ?? svgDataUrl(squirrelSvg('happy'));
+    img.src = artFor('happy', getArt()).src;
     const P = Math.min(84, W * 0.22);
     let px = W / 2;
     let target = W / 2;
@@ -101,7 +101,7 @@ export default function CoinCatch({ onEnd }: { onEnd: (score: number) => void })
       ctx.textBaseline = 'middle';
       for (const d of drops) {
         ctx.font = `${d.kind === 'gold' ? 34 : 30}px sans-serif`;
-        ctx.fillText(d.kind === 'acorn' ? '🌰' : d.kind === 'gold' ? '🌟' : '🧾', d.x, d.y);
+        ctx.fillText(d.kind === 'acorn' ? '🪙' : d.kind === 'gold' ? '💎' : '🧾', d.x, d.y);
       }
       if (img.complete) ctx.drawImage(img, px - P / 2, H - P - 10, P, P);
 
@@ -126,12 +126,12 @@ export default function CoinCatch({ onEnd }: { onEnd: (score: number) => void })
   return (
     <div className="game">
       <div className="hud">
-        <span>🌰 {hud.score}</span>
+        <span>🪙 {hud.score}</span>
         <span>{'❤️'.repeat(Math.max(0, hud.lives))}{'🤍'.repeat(3 - Math.max(0, hud.lives))}</span>
         <span>⏱ {hud.time}</span>
       </div>
       <canvas ref={canvas} className="game-canvas" />
-      <p className="muted center">左右滑動接住橡果 🌰、金星 🌟 算 5 分，躲開帳單 🧾！</p>
+      <p className="muted center">左右滑動接住金幣 🪙、鑽石 💎 算 5 分，躲開帳單 🧾！</p>
       {over && <div className="game-over">結束！{hud.score} 分</div>}
     </div>
   );

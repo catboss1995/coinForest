@@ -171,7 +171,7 @@ const initialState = (): State => ({
   loans: [],
   chat: [],
   pet: {
-    name: '栗栗',
+    name: '墨墨',
     fullness: 80,
     mood: 80,
     xp: 0,

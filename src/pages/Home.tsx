@@ -58,7 +58,7 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
       return;
     }
     if (item.minLevel && lv < item.minLevel) return toast(`需要 Lv.${item.minLevel} 才能購買`);
-    if (s.pet.coins < item.price) return toast('橡果幣不夠喔！');
+    if (s.pet.coins < item.price) return toast('金幣不夠喔！');
     update((d) => {
       d.pet.coins -= item.price;
       if (item.type === 'acc') {
@@ -74,7 +74,7 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
   return (
     <div className="page home">
       <header className="topbar">
-        <div className="chip coin">🌰 {Math.floor(p.coins)}</div>
+        <div className="chip coin">🪙 {Math.floor(p.coins)}</div>
         <button className="chip streak" onClick={() => go('forest')}>🔥 {days} 天</button>
         <button className="icon-btn" onClick={() => go('settings')} aria-label="設定">⚙️</button>
       </header>
@@ -143,14 +143,14 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
 
       {sheet === 'feed' && (
         <Sheet title={`餵${p.name}吃東西`} onClose={() => setSheet(null)}>
-          <p className="muted">目前有 🌰 {Math.floor(p.coins)} 橡果幣・飽足度 {Math.round(p.fullness)}%</p>
+          <p className="muted">目前有 🪙 {Math.floor(p.coins)} 金幣・飽足度 {Math.round(p.fullness)}%</p>
           <div className="grid2">
             {FOODS.map((f) => (
               <button key={f.id} className="shop-item" onClick={() => doFeed(f.id)} disabled={p.coins < f.price}>
                 <span className="big">{f.icon}</span>
                 <b>{f.name}</b>
                 <small>飽足 +{f.full}　心情 +{f.mood}</small>
-                <em>🌰 {f.price}</em>
+                <em>🪙 {f.price}</em>
               </button>
             ))}
           </div>
@@ -159,7 +159,7 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
 
       {sheet === 'shop' && (
         <Sheet title="森林商店" onClose={() => setSheet(null)}>
-          <p className="muted">🌰 {Math.floor(p.coins)}・配件買了可以隨時換戴；裝飾會放進森林的背包。</p>
+          <p className="muted">🪙 {Math.floor(p.coins)}・配件買了可以隨時換戴；裝飾會放進森林的背包。</p>
           <h4>配件</h4>
           <div className="grid3">
             {SHOP.filter((i) => i.type === 'acc').map((i) => {
@@ -169,7 +169,7 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
                 <button key={i.id} className={`shop-item ${p.accessory === i.icon ? 'on' : ''}`} onClick={() => buy(i.id)} disabled={locked && !owned}>
                   <span className="big">{i.icon}</span>
                   <b>{i.name}</b>
-                  <em>{owned ? (p.accessory === i.icon ? '穿戴中' : '穿戴') : locked ? `🔒 Lv.${i.minLevel}` : `🌰 ${i.price}`}</em>
+                  <em>{owned ? (p.accessory === i.icon ? '穿戴中' : '穿戴') : locked ? `🔒 Lv.${i.minLevel}` : `🪙 ${i.price}`}</em>
                 </button>
               );
             })}
@@ -182,7 +182,7 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
                 <button key={i.id} className="shop-item" onClick={() => buy(i.id)} disabled={locked}>
                   <span className="big">{i.icon}</span>
                   <b>{i.name}</b>
-                  <em>{locked ? `🔒 Lv.${i.minLevel}` : `🌰 ${i.price}`}</em>
+                  <em>{locked ? `🔒 Lv.${i.minLevel}` : `🪙 ${i.price}`}</em>
                 </button>
               );
             })}

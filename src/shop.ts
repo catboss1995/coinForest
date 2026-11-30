@@ -17,9 +17,10 @@ export const SHOP: ShopItem[] = [
   { id: 'mushroom', name: '蘑菇', icon: '🍄', price: 20, type: 'deco' },
   { id: 'sunflower', name: '向日葵', icon: '🌻', price: 25, type: 'deco' },
   { id: 'rock', name: '石頭', icon: '🪨', price: 15, type: 'deco' },
+  { id: 'nest', name: '鳥巢', icon: '🪺', price: 50, type: 'deco', minLevel: 2 },
   { id: 'bench', name: '長椅', icon: '🪑', price: 60, type: 'deco', minLevel: 2 },
   { id: 'lantern', name: '燈籠', icon: '🏮', price: 80, type: 'deco', minLevel: 3 },
-  { id: 'rabbit', name: '兔子鄰居', icon: '🐇', price: 150, type: 'deco', minLevel: 4 },
+  { id: 'rabbit', name: '貓頭鷹鄰居', icon: '🦉', price: 150, type: 'deco', minLevel: 4 },
   { id: 'hut', name: '小木屋', icon: '🛖', price: 300, type: 'deco', minLevel: 6 },
   { id: 'fountain', name: '噴泉', icon: '⛲', price: 400, type: 'deco', minLevel: 8 },
   { id: 'castle', name: '城堡', icon: '🏰', price: 1000, type: 'deco', minLevel: 15 },
@@ -27,10 +28,10 @@ export const SHOP: ShopItem[] = [
 
 /** Rare finds, unlocked by streak milestones — shown in the forest. */
 export const RARES = [
-  { streak: 3, icon: '🦔', name: '刺蝟訪客' },
+  { streak: 3, icon: '🐦', name: '麻雀訪客' },
   { streak: 7, icon: '🌟', name: '金色橡樹' },
   { streak: 14, icon: '🦌', name: '森林小鹿' },
   { streak: 30, icon: '🌈', name: '彩虹' },
-  { streak: 60, icon: '🦉', name: '貓頭鷹長老' },
+  { streak: 60, icon: '🦚', name: '孔雀長老' },
   { streak: 100, icon: '🐉', name: '守護龍' },
 ];
