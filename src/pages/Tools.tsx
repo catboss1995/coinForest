@@ -1,0 +1,298 @@
+import { useState } from 'react';
+import { Bar, CategoryPicker, Field, Seg, Sheet, WalletSelect } from '../components/ui';
+import { budgetStatus, categoryOf, getState, update, useStore, type Budget, type Goal, type Loan, type Recurring } from '../store';
+import { money, prettyDate, today, uid } from '../utils';
+
+type Tab = 'budget' | 'goal' | 'recurring' | 'loan';
+
+export default function Tools({ toast, initial = 'budget' }: { toast: (s: string) => void; initial?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initial);
+  return (
+    <div className="page tools">
+      <h1>理財工具</h1>
+      <Seg
+        value={tab}
+        options={[
+          ['budget', '預算'],
+          ['goal', '存錢目標'],
+          ['recurring', '重複交易'],
+          ['loan', '借出/借入'],
+        ]}
+        onChange={setTab}
+      />
+      {tab === 'budget' && <Budgets />}
+      {tab === 'goal' && <Goals toast={toast} />}
+      {tab === 'recurring' && <RecurringList />}
+      {tab === 'loan' && <Loans />}
+    </div>
+  );
+}
+
+function Budgets() {
+  const s = useStore((s) => s);
+  const [edit, setEdit] = useState<Budget | null>(null);
+  return (
+    <>
+      <p className="muted">設定每週或每月的上限，記帳時小動物會提醒你還剩多少。</p>
+      {s.budgets.map((b) => {
+        const st = budgetStatus(s, b);
+        const c = b.category === '*' ? { icon: '💰', id: '總預算' } : categoryOf(s, b.category);
+        return (
+          <button key={b.id} className="card list-card" onClick={() => setEdit(b)}>
+            <div className="lc-head">
+              <span>{c.icon} {c.id}<small>{b.period === 'month' ? '每月' : '每週'}</small></span>
+              <b className={st.left < 0 ? 'neg' : ''}>剩 {money(st.left)}</b>
+            </div>
+            <Bar value={st.ratio * 100} color={st.ratio > 1 ? '#e05d5d' : st.ratio > 0.8 ? '#f2a541' : '#3f8f5f'} />
+            <small className="muted">已花 {money(st.spent)} / {money(b.amount)}</small>
+          </button>
+        );
+      })}
+      <button className="btn block ghost" onClick={() => setEdit({ id: uid(), category: '*', period: 'month', amount: 0 })}>＋ 新增預算</button>
+      {edit && <BudgetEditor b={edit} onClose={() => setEdit(null)} />}
+    </>
+  );
+}
+
+function BudgetEditor({ b, onClose }: { b: Budget; onClose: () => void }) {
+  const [d, setD] = useState(b);
+  const exists = getState().budgets.some((x) => x.id === b.id);
+  return (
+    <Sheet title="預算" onClose={onClose}>
+      <Seg value={d.period} options={[['month', '每月'], ['week', '每週']]} onChange={(p) => setD({ ...d, period: p })} />
+      <Field label="金額">
+        <input type="number" inputMode="decimal" value={d.amount || ''} onChange={(e) => setD({ ...d, amount: +e.target.value })} />
+      </Field>
+      <div className="label">類別</div>
+      <div className="chips">
+        <button className={d.category === '*' ? 'on' : ''} onClick={() => setD({ ...d, category: '*' })}>💰 全部支出</button>
+      </div>
+      <CategoryPicker kind="expense" value={d.category} onChange={(c) => setD({ ...d, category: c })} />
+      <div className="btn-row">
+        {exists && <button className="btn ghost danger" onClick={() => { update((s) => { s.budgets = s.budgets.filter((x) => x.id !== d.id); }); onClose(); }}>刪除</button>}
+        <button
+          className="btn"
+          onClick={() => {
+            if (!(d.amount > 0)) return alert('請輸入金額');
+            update((s) => {
+              s.budgets = s.budgets.filter((x) => x.id !== d.id && !(x.category === d.category && x.period === d.period));
+              s.budgets.push(d);
+            });
+            onClose();
+          }}
+        >
+          儲存
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function Goals({ toast }: { toast: (s: string) => void }) {
+  const goals = useStore((s) => s.goals);
+  const [edit, setEdit] = useState<Goal | null>(null);
+  const [deposit, setDeposit] = useState<Goal | null>(null);
+  const [amt, setAmt] = useState('');
+  return (
+    <>
+      <p className="muted">存到目標時，會得到 100 橡果幣獎勵 🎉</p>
+      {goals.map((g) => (
+        <div key={g.id} className="card list-card">
+          <div className="lc-head" onClick={() => setEdit(g)}>
+            <span>{g.icon} {g.name}{g.done && <small>✅ 達成</small>}</span>
+            <b>{Math.round((g.saved / g.target) * 100)}%</b>
+          </div>
+          <Bar value={(g.saved / g.target) * 100} color="#6bbf59" />
+          <div className="lc-foot">
+            <small className="muted">{money(g.saved)} / {money(g.target)}</small>
+            <button className="btn small" onClick={() => { setDeposit(g); setAmt(''); }}>存入</button>
+          </div>
+        </div>
+      ))}
+      <button className="btn block ghost" onClick={() => setEdit({ id: uid(), name: '', icon: '🎯', target: 0, saved: 0 })}>＋ 新增存錢目標</button>
+      {edit && (
+        <Sheet title="存錢目標" onClose={() => setEdit(null)}>
+          <div className="chips">
+            {['🎯', '✈️', '🏠', '🚗', '💻', '💍', '🎓', '🛟'].map((i) => (
+              <button key={i} className={edit.icon === i ? 'on' : ''} onClick={() => setEdit({ ...edit, icon: i })}>{i}</button>
+            ))}
+          </div>
+          <Field label="名稱"><input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="例如：日本旅行" /></Field>
+          <Field label="目標金額"><input type="number" inputMode="decimal" value={edit.target || ''} onChange={(e) => setEdit({ ...edit, target: +e.target.value })} /></Field>
+          <div className="btn-row">
+            {goals.some((g) => g.id === edit.id) && (
+              <button className="btn ghost danger" onClick={() => { update((s) => { s.goals = s.goals.filter((g) => g.id !== edit.id); }); setEdit(null); }}>刪除</button>
+            )}
+            <button
+              className="btn"
+              onClick={() => {
+                if (!edit.name || !(edit.target > 0)) return alert('請填名稱和金額');
+                update((s) => {
+                  const i = s.goals.findIndex((g) => g.id === edit.id);
+                  if (i >= 0) s.goals[i] = edit;
+                  else s.goals.push(edit);
+                });
+                setEdit(null);
+              }}
+            >
+              儲存
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {deposit && (
+        <Sheet title={`存入「${deposit.name}」`} onClose={() => setDeposit(null)}>
+          <Field label="金額（負數 = 取出）"><input type="number" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} autoFocus /></Field>
+          <button
+            className="btn block"
+            onClick={() => {
+              const v = +amt;
+              if (!v) return;
+              let reached = false;
+              update((s) => {
+                const g = s.goals.find((x) => x.id === deposit.id)!;
+                g.saved = Math.max(0, g.saved + v);
+                if (!g.done && g.saved >= g.target) {
+                  g.done = true;
+                  reached = true;
+                  s.pet.coins += 100;
+                  s.pet.mood = 100;
+                }
+              });
+              setDeposit(null);
+              toast(reached ? '🎉 目標達成！獲得 100 橡果幣' : '存好了！');
+            }}
+          >
+            確定
+          </button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+const FREQ: Record<Recurring['freq'], string> = { daily: '每天', weekly: '每週', monthly: '每月', yearly: '每年' };
+
+function RecurringList() {
+  const s = useStore((s) => s);
+  const [edit, setEdit] = useState<Recurring | null>(null);
+  return (
+    <>
+      <p className="muted">房租、訂閱、薪水…到期日會自動幫你記帳。</p>
+      {s.recurring.map((r) => {
+        const c = categoryOf(s, r.category);
+        return (
+          <button key={r.id} className="card list-card" onClick={() => setEdit(r)}>
+            <div className="lc-head">
+              <span>{c.icon} {r.item}<small>{FREQ[r.freq]}</small></span>
+              <b className={r.kind === 'income' ? 'pos' : 'neg'}>{r.kind === 'income' ? '+' : '-'}{money(r.amount)}</b>
+            </div>
+            <small className="muted">下次：{prettyDate(r.next)}</small>
+          </button>
+        );
+      })}
+      <button className="btn block ghost" onClick={() => setEdit({ id: uid(), walletId: s.settings.defaultWallet, kind: 'expense', item: '', amount: 0, category: '居家', freq: 'monthly', next: today() })}>
+        ＋ 新增重複交易
+      </button>
+      {edit && (
+        <Sheet title="重複交易" onClose={() => setEdit(null)}>
+          <Seg value={edit.kind} options={[['expense', '支出'], ['income', '收入']]} onChange={(k) => setEdit({ ...edit, kind: k, category: k === 'income' ? '薪水' : '居家' })} />
+          <Field label="項目"><input value={edit.item} onChange={(e) => setEdit({ ...edit, item: e.target.value })} placeholder="例如：房租" /></Field>
+          <div className="row2">
+            <Field label="金額"><input type="number" inputMode="decimal" value={edit.amount || ''} onChange={(e) => setEdit({ ...edit, amount: +e.target.value })} /></Field>
+            <Field label="頻率">
+              <select value={edit.freq} onChange={(e) => setEdit({ ...edit, freq: e.target.value as Recurring['freq'] })}>
+                {Object.entries(FREQ).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </Field>
+          </div>
+          <div className="row2">
+            <Field label="下次日期"><input type="date" value={edit.next} onChange={(e) => setEdit({ ...edit, next: e.target.value })} /></Field>
+            <Field label="錢包"><WalletSelect value={edit.walletId} onChange={(v) => setEdit({ ...edit, walletId: v })} /></Field>
+          </div>
+          <div className="label">類別</div>
+          <CategoryPicker kind={edit.kind} value={edit.category} onChange={(c) => setEdit({ ...edit, category: c })} />
+          <div className="btn-row">
+            {s.recurring.some((r) => r.id === edit.id) && (
+              <button className="btn ghost danger" onClick={() => { update((d) => { d.recurring = d.recurring.filter((r) => r.id !== edit.id); }); setEdit(null); }}>刪除</button>
+            )}
+            <button
+              className="btn"
+              onClick={() => {
+                if (!edit.item || !(edit.amount > 0)) return alert('請填項目和金額');
+                update((d) => {
+                  const i = d.recurring.findIndex((r) => r.id === edit.id);
+                  if (i >= 0) d.recurring[i] = edit;
+                  else d.recurring.push(edit);
+                });
+                setEdit(null);
+              }}
+            >
+              儲存
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function Loans() {
+  const loans = useStore((s) => s.loans);
+  const [edit, setEdit] = useState<Loan | null>(null);
+  const owedToMe = loans.filter((l) => !l.settled && l.direction === 'lend').reduce((a, l) => a + l.amount, 0);
+  const iOwe = loans.filter((l) => !l.settled && l.direction === 'borrow').reduce((a, l) => a + l.amount, 0);
+  return (
+    <>
+      <section className="card totals">
+        <div><small>別人欠我</small><b className="pos">{money(owedToMe)}</b></div>
+        <div><small>我欠別人</small><b className="neg">{money(iOwe)}</b></div>
+      </section>
+      {[...loans].sort((a, b) => +a.settled - +b.settled).map((l) => (
+        <div key={l.id} className={`card list-card ${l.settled ? 'dim' : ''}`}>
+          <div className="lc-head" onClick={() => setEdit(l)}>
+            <span>{l.direction === 'lend' ? '📤 借給' : '📥 向'} {l.person}{l.direction === 'borrow' && ' 借'}<small>{prettyDate(l.date)}</small></span>
+            <b className={l.direction === 'lend' ? 'pos' : 'neg'}>{money(l.amount)}</b>
+          </div>
+          <div className="lc-foot">
+            <small className="muted">{l.note}</small>
+            <button className="btn small ghost" onClick={() => update((s) => { const x = s.loans.find((x) => x.id === l.id)!; x.settled = !x.settled; })}>
+              {l.settled ? '已還清 ✓' : '標記還清'}
+            </button>
+          </div>
+        </div>
+      ))}
+      <button className="btn block ghost" onClick={() => setEdit({ id: uid(), person: '', direction: 'lend', amount: 0, date: today(), note: '', settled: false })}>＋ 新增借貸</button>
+      {edit && (
+        <Sheet title="借出 / 借入" onClose={() => setEdit(null)}>
+          <Seg value={edit.direction} options={[['lend', '我借出'], ['borrow', '我借入']]} onChange={(v) => setEdit({ ...edit, direction: v })} />
+          <Field label="對象"><input value={edit.person} onChange={(e) => setEdit({ ...edit, person: e.target.value })} /></Field>
+          <div className="row2">
+            <Field label="金額"><input type="number" inputMode="decimal" value={edit.amount || ''} onChange={(e) => setEdit({ ...edit, amount: +e.target.value })} /></Field>
+            <Field label="日期"><input type="date" value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} /></Field>
+          </div>
+          <Field label="筆記"><input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></Field>
+          <div className="btn-row">
+            {loans.some((l) => l.id === edit.id) && (
+              <button className="btn ghost danger" onClick={() => { update((s) => { s.loans = s.loans.filter((l) => l.id !== edit.id); }); setEdit(null); }}>刪除</button>
+            )}
+            <button
+              className="btn"
+              onClick={() => {
+                if (!edit.person || !(edit.amount > 0)) return alert('請填對象和金額');
+                update((s) => {
+                  const i = s.loans.findIndex((l) => l.id === edit.id);
+                  if (i >= 0) s.loans[i] = edit;
+                  else s.loans.push(edit);
+                });
+                setEdit(null);
+              }}
+            >
+              儲存
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}

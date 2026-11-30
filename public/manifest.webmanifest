@@ -1,0 +1,9 @@
+{
+  "name": "金幣森林 coinForest",
+  "short_name": "金幣森林",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f1e4",
+  "theme_color": "#3f8f5f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
