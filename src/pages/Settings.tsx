@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import Pet from '../components/Pet';
+import Pet, { BOUNCE, type Bounce } from '../components/Pet';
 import { Field, Seg } from '../components/ui';
 import { ART_SLOTS, getState, replaceState, resetState, setArt, update, useArt, useStore, type ArtSlot, type State } from '../store';
 import { parseRule } from '../parser';
@@ -215,6 +215,15 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
         <h3>💬 {name}的回應</h3>
         {toggle('petReplies', `${name}的回應`, '記帳時收到回覆和評論')}
         {toggle('showBudget', '顯示預算餘額', '記帳時告訴你預算還剩多少')}
+        <div className="label">{name}的 Q 彈程度<em>（按住、往上拉、左右甩都可以玩）</em></div>
+        <Seg
+          value={settings.bounce ?? 'normal'}
+          options={(Object.keys(BOUNCE) as Bounce[]).map((k) => [k, BOUNCE[k].label])}
+          onChange={(v) => update((s) => { s.settings.bounce = v; })}
+        />
+        <div className="bounce-demo">
+          <Pet mood="happy" size={110} anim="idle" />
+        </div>
       </section>
       <FxSettings />
       <Categories />
@@ -247,7 +256,7 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
           }}
         />
       </section>
-      <p className="muted center">金幣森林 v0.2</p>
+      <p className="muted center">金幣森林 v0.3</p>
     </div>
   );
 }

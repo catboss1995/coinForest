@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Home from './pages/Home';
 import Chat from './pages/Chat';
 import Ledger from './pages/Ledger';
@@ -11,6 +11,7 @@ import { Toast } from './components/ui';
 import { runRecurring, setArt, update, useStore } from './store';
 import { tickPet } from './pet';
 import { fileToDataUrl } from './utils';
+import { burst, haptic } from './fx';
 
 const TABS = [
   { id: 'home', icon: '🏡', label: '家' },
@@ -28,7 +29,7 @@ function Onboarding() {
   const [uploaded, setUploaded] = useState(false);
   return (
     <div className="onboarding">
-      <Pet mood="happy" size={170} />
+      <Pet mood="happy" size={170} lively />
       <h1>歡迎來到金幣森林</h1>
       <p className="muted">每天記帳，小烏鴉就會幫你收集亮晶晶的金幣，還會長出一片森林 🌳</p>
       <label className="field">
@@ -63,15 +64,17 @@ function Onboarding() {
       </div>
       <button
         className="btn block"
-        onClick={() =>
-          update((s) => {
+        onClick={(e) => {
+          haptic([10, 30, 10]);
+          burst(e.currentTarget, ['🌱', '🪙', '✨', '🌳'], 12, 140);
+          setTimeout(() => update((s) => {
             s.onboarded = true;
             s.pet.name = name.trim() || '墨墨';
             s.wallets[0].name = wallet.trim() || '我的錢包';
             s.wallets[0].initial = +initial || 0;
             s.pet.lastTick = Date.now();
-          })
-        }
+          }), 450);
+        }}
       >
         開始！
       </button>
@@ -105,7 +108,11 @@ export default function App() {
 
   if (!onboarded) return <Onboarding />;
 
-  const go = (t: string) => setTab(t);
+  const go = (t: string) => {
+    haptic(8);
+    setTab(t);
+  };
+  const tabIndex = TABS.findIndex((t) => t.id === tab);
   const sub = ['settings', 'games', 'memory'].includes(tab);
   return (
     <div className={`app tab-${tab}`}>
@@ -126,9 +133,10 @@ export default function App() {
           <Memory />
         </div>
       )}
-      <nav className="tabbar">
+      <nav className="tabbar" style={{ '--i': Math.max(0, tabIndex), '--n': TABS.length } as CSSProperties}>
+        {tabIndex >= 0 && <span className="tab-ink" aria-hidden />}
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
             <span>{t.icon}</span>
             {t.label}
           </button>

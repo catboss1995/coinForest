@@ -5,6 +5,7 @@ import { getState, update, useStore, type ChatMsg, type Tx } from '../store';
 import { parseEntry, parseRule } from '../parser';
 import { level, markNoSpend, petMood, replyForTx, rewardForLogging, stage } from '../pet';
 import { dateStr, pick, prettyDate, uid } from '../utils';
+import { burst, confetti, floatText, haptic } from '../fx';
 
 const HINTS = ['晚餐 300, 購物 1000', '昨天 加油 240', '薪水 42000', '咖啡 85、早餐 60', 'Claude 訂閱 20 USD', '無消費'];
 const NO_SPEND = /^(今天)?(無消費|沒消費|沒花錢|沒有花錢|零消費|今天沒花|無支出)[!！。.~～]*$/;
@@ -21,6 +22,12 @@ export default function Chat({ go }: { go: (t: string) => void }) {
   const [hint] = useState(() => pick(HINTS));
   const endRef = useRef<HTMLDivElement>(null);
   const [anim, setAnim] = useState<'idle' | 'bounce'>('idle');
+  const sendRef = useRef<HTMLButtonElement>(null);
+  const headPet = useRef<HTMLDivElement>(null);
+  const hop = () => {
+    setAnim('bounce');
+    setTimeout(() => setAnim('idle'), 700);
+  };
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
@@ -34,13 +41,23 @@ export default function Chat({ go }: { go: (t: string) => void }) {
     });
 
   const noSpend = (said: string) => {
+    const before = getState();
+    const lvBefore = level(before.pet.xp);
+    const coinsBefore = before.pet.coins;
     const reply = markNoSpend();
     push([
       { from: 'me', text: said },
       { from: 'pet', text: reply },
     ]);
-    setAnim('bounce');
-    setTimeout(() => setAnim('idle'), 700);
+    const after = getState();
+    if (after.noSpend.length !== before.noSpend.length) {
+      haptic([10, 40, 10]);
+      burst(headPet.current, ['🍃', '🌿', '✨', '🌱'], 12, 120);
+      const gained = Math.round(after.pet.coins - coinsBefore);
+      if (gained > 0) floatText(headPet.current, `+${gained} 🪙`);
+      if (level(after.pet.xp) > lvBefore) confetti();
+    }
+    hop();
   };
 
   const send = () => {
@@ -78,6 +95,8 @@ export default function Chat({ go }: { go: (t: string) => void }) {
 
     const ids: string[] = [];
     let reply = '';
+    let gained = 0;
+    let leveled = false;
     update((d) => {
       for (const it of items) {
         const id = uid();
@@ -87,6 +106,8 @@ export default function Chat({ go }: { go: (t: string) => void }) {
       // spending logged for a day that was marked 無消費日 un-marks it
       d.noSpend = d.noSpend.filter((day) => !items.some((it) => it.kind === 'expense' && it.date === day));
       const r = rewardForLogging(d, items.length);
+      gained = r.coins;
+      leveled = r.levelUp;
       reply = replyForTx(d, items, r);
       const fx = items.filter((it) => it.note);
       if (fx.length) reply += `\n💱 外幣已換算：${fx.map((it) => `${it.item}（${it.note}）`).join('、')}`;
@@ -95,8 +116,11 @@ export default function Chat({ go }: { go: (t: string) => void }) {
       { from: 'me', text: t },
       { from: 'pet', text: settings.petReplies ? reply : reply.split('\n').filter((l) => /🪙|升級|預算|💱/.test(l)).join('\n') || '記好了！', txIds: ids },
     ]);
-    setAnim('bounce');
-    setTimeout(() => setAnim('idle'), 700);
+    haptic(12);
+    hop();
+    if (gained) floatText(sendRef.current, `+${gained} 🪙`);
+    burst(headPet.current, items.some((i) => i.kind === 'income') ? ['💰', '✨', '🌱'] : ['🪙', '✨'], 7, 70);
+    if (leveled) confetti();
   };
 
   const lv = level(pet.xp);
@@ -104,7 +128,9 @@ export default function Chat({ go }: { go: (t: string) => void }) {
   return (
     <div className="page chat">
       <header className="chat-head">
-        <Pet mood={petMood(pet)} size={72} stageId={stage(lv).id} accessory={pet.accessory} anim={anim} />
+        <div ref={headPet}>
+          <Pet mood={petMood(pet)} size={72} stageId={stage(lv).id} accessory={pet.accessory} anim={anim} />
+        </div>
         <div>
           <b>{pet.name}</b>
           <small>告訴我你今天花了什麼？</small>
@@ -154,7 +180,7 @@ export default function Chat({ go }: { go: (t: string) => void }) {
         }}
       >
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={hint} enterKeyHint="send" aria-label="記帳輸入" />
-        <button className="send" type="submit" aria-label="送出">➤</button>
+        <button ref={sendRef} className="send" type="submit" aria-label="送出" disabled={!text.trim()}>➤</button>
       </form>
 
       {edit && <TxEditor tx={edit} onClose={() => setEdit(null)} />}

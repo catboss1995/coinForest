@@ -117,6 +117,8 @@ export interface Settings {
   fxFee: number;
   /** Review cards (weekly / monthly) the user has closed, e.g. "week:2026-12-21". */
   dismissed: string[];
+  /** How jelly-like the pet is: soft / normal / super. */
+  bounce: 'soft' | 'normal' | 'super';
 }
 
 export interface State {
@@ -201,7 +203,7 @@ const initialState = (): State => ({
   },
   forest: [],
   noSpend: [],
-  settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id, fxRates: { ...DEFAULT_FX }, fxFee: 1.5, dismissed: [] },
+  settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id, fxRates: { ...DEFAULT_FX }, fxFee: 1.5, dismissed: [], bounce: 'normal' },
 });
 
 /** Bring older saved data up to date (new settings, the AI subscription category). */

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Pet from '../components/Pet';
 import ReviewCard from '../components/Review';
 import { Bar, Sheet, WalletEditor } from '../components/ui';
@@ -6,6 +6,8 @@ import { budgetStatus, getState, periodRange, streak, update, useStore, walletBa
 import { FOODS, feed, greeting, level, petMood, petThePet, stage, xpForLevel } from '../pet';
 import { SHOP } from '../shop';
 import { money, today } from '../utils';
+import { burst, confetti, fly, haptic } from '../fx';
+import { useCountUp } from '../hooks';
 
 export default function Home({ go, toast }: { go: (t: string) => void; toast: (s: string) => void }) {
   const s = useStore((s) => s);
@@ -32,21 +34,34 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
   }, [s.txs, from, to]);
   const todaySpent = s.txs.filter((t) => t.date === today() && t.kind === 'expense').reduce((a, t) => a + t.amount, 0);
   const total = s.budgets.find((b) => b.category === '*');
+  const petRef = useRef<HTMLDivElement>(null);
+  const coins = useCountUp(Math.floor(p.coins));
+  const todayN = useCountUp(todaySpent);
+  const expN = useCountUp(month.exp);
+  const incN = useCountUp(month.inc);
 
   const tapPet = () => {
     setAnim('bounce');
     setTimeout(() => setAnim('idle'), 600);
+    burst(petRef.current, ['💕', '✨', '💗'], 6, 70);
     if (petThePet()) setBubble(['嘿嘿～好舒服 💕', '再摸一下！', '最喜歡你了！', '尾巴蓬蓬的對吧？'][Math.floor(Math.random() * 4)]);
     else setBubble(greeting(getState()));
   };
 
-  const doFeed = (id: string) => {
+  const doFeed = (id: string, from?: Element) => {
+    const food = FOODS.find((f) => f.id === id);
+    const lvBefore = level(getState().pet.xp);
     const err = feed(id);
     if (err) return toast(err);
     setSheet(null);
-    setAnim('eat');
+    haptic(15);
+    fly(food?.icon ?? '🍎', from ?? null, petRef.current, () => {
+      setAnim('eat');
+      burst(petRef.current, ['✨', '😋', '💛'], 6, 60);
+      if (level(getState().pet.xp) > lvBefore) confetti();
+    });
     setBubble('嗯嗯～好好吃！謝謝你 😋');
-    setTimeout(() => setAnim('idle'), 1800);
+    setTimeout(() => setAnim('idle'), 2400);
   };
 
   const buy = (id: string) => {
@@ -69,20 +84,24 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
         d.pet.owned.push(id); // decorations can be bought multiple times; placed in the forest
       }
     });
+    haptic(15);
+    burst(null, ['✨', '🪙', item.icon], 10, 110);
     toast(item.type === 'deco' ? `買了${item.name}！到森林裡擺放它吧 🌲` : `戴上${item.name}了！`);
   };
 
   return (
     <div className="page home">
       <header className="topbar">
-        <div className="chip coin">🪙 {Math.floor(p.coins)}</div>
+        <div className="chip coin"><span key={Math.floor(p.coins)} className="pop">🪙</span> {Math.round(coins)}</div>
         <button className="chip streak" onClick={() => go('forest')}>🔥 {days} 天</button>
         <button className="icon-btn" onClick={() => go('settings')} aria-label="設定">⚙️</button>
       </header>
 
       <section className="pet-stage">
-        <div className="bubble">{bubble}</div>
-        <Pet mood={mood} size={190} stageId={st.id} accessory={p.accessory} anim={anim} onClick={tapPet} />
+        <div className="bubble" key={bubble}>{bubble}</div>
+        <div ref={petRef} className="pet-holder">
+          <Pet mood={mood} size={190} stageId={st.id} accessory={p.accessory} anim={anim} onClick={tapPet} lively />
+        </div>
         <div className="pet-name">
           {p.name} <span className="lv">Lv.{lv} · {st.name}</span>
         </div>
@@ -102,15 +121,15 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
       <section className="card summary">
         <div>
           <small>今天支出</small>
-          <b>{money(todaySpent)}</b>
+          <b>{money(Math.round(todayN))}</b>
         </div>
         <div>
           <small>本月支出</small>
-          <b className="neg">{money(month.exp)}</b>
+          <b className="neg">{money(Math.round(expN))}</b>
         </div>
         <div>
           <small>本月收入</small>
-          <b className="pos">{money(month.inc)}</b>
+          <b className="pos">{money(Math.round(incN))}</b>
         </div>
         {total && (
           <div className="full">
@@ -149,7 +168,7 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
           <p className="muted">目前有 🪙 {Math.floor(p.coins)} 金幣・飽足度 {Math.round(p.fullness)}%</p>
           <div className="grid2">
             {FOODS.map((f) => (
-              <button key={f.id} className="shop-item" onClick={() => doFeed(f.id)} disabled={p.coins < f.price}>
+              <button key={f.id} className="shop-item" onClick={(e) => doFeed(f.id, e.currentTarget)} disabled={p.coins < f.price}>
                 <span className="big">{f.icon}</span>
                 <b>{f.name}</b>
                 <small>飽足 +{f.full}　心情 +{f.mood}</small>
