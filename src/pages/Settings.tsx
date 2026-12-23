@@ -5,6 +5,7 @@ import { ART_SLOTS, getState, resetState, restoreBackup, setArt, update, useArt,
 import { parseRule } from '../parser';
 import { backupAge, saveBackup } from '../components/Backup';
 import { download, fileToDataUrl, uid } from '../utils';
+import { PERSONALITIES } from '../voice';
 
 export function Memory() {
   const rules = useStore((s) => s.rules);
@@ -215,6 +216,16 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
       <Memory />
       <section className="card">
         <h3>💬 {name}的回應</h3>
+        <div className="label">{name}的個性<em>（只換說話方式，獎勵都一樣）</em></div>
+        <div className="persona">
+          {PERSONALITIES.map((p) => (
+            <button key={p.id} className={(settings.personality ?? 'gentle') === p.id ? 'on' : ''} onClick={() => update((s) => { s.settings.personality = p.id; })} aria-pressed={(settings.personality ?? 'gentle') === p.id}>
+              <span className="persona-icon">{p.icon}</span>
+              <b>{p.label}</b>
+              <small>{p.sample}</small>
+            </button>
+          ))}
+        </div>
         {toggle('petReplies', `${name}的回應`, '記帳時收到回覆和評論')}
         {toggle('showBudget', '顯示預算餘額', '記帳時告訴你預算還剩多少')}
         <div className="label">{name}的 Q 彈程度<em>（按住、往上拉、左右甩都可以玩）</em></div>

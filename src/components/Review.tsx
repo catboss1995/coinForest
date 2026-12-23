@@ -41,7 +41,18 @@ function sums(s: State, from: string, to: string) {
   }
   const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
   const noSpend = s.noSpend.filter((x) => x >= from && x <= to).length;
-  return { exp, inc, cats, noSpend };
+  const held = (s.resisted ?? []).filter((r) => r.date >= from && r.date <= to);
+  const skipped = (s.nest ?? []).filter((w) => w.decided === 'skip' && w.decidedOn && w.decidedOn >= from && w.decidedOn <= to);
+  return {
+    exp,
+    inc,
+    cats,
+    noSpend,
+    held: held.length,
+    heldTotal: held.reduce((a, r) => a + r.amount, 0),
+    skipped: skipped.length,
+    skippedTotal: skipped.reduce((a, w) => a + w.amount, 0),
+  };
 }
 
 export default function ReviewCard({ go }: { go: (t: string) => void }) {
@@ -130,6 +141,8 @@ export default function ReviewCard({ go }: { go: (t: string) => void }) {
         </ul>
       )}
       {cur.noSpend > 0 && <p className="muted">🌿 有 {cur.noSpend} 個無消費日</p>}
+      {cur.held > 0 && <p>✋ 忍住 <b>{cur.held}</b> 次，省下 <b className="pos">{money(cur.heldTotal)}</b></p>}
+      {cur.skipped > 0 && <p>🪺 從鳥巢放下 <b>{cur.skipped}</b> 個願望，省下 <b className="pos">{money(cur.skippedTotal)}</b></p>}
       {r.kind === 'week' && top[0] && <p className="muted">下週可以先從「{top[0][0]}」留意一下，這是花最多的類別。</p>}
       {cur.exp === 0 && cur.inc === 0 && <p className="muted">這段時間還沒有紀錄，從今天開始記吧！</p>}
       <button className="btn small ghost" onClick={() => go('ledger')}>看明細</button>

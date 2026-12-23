@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { loggedDates, streak, update, useStore } from '../store';
 import { RARES, SHOP } from '../shop';
+import { FeatherOffer } from '../components/Nest';
 import { addDays, addMonths, hash, today, toDate, uid } from '../utils';
 
 const COLS = 6;
@@ -96,6 +97,7 @@ export default function Forest({ toast }: { toast: (s: string) => void }) {
           <div>✨ 稀有 {rares.length}/{RARES.length}</div>
         </div>
       </section>
+      <FeatherOffer toast={toast} />
 
       <div className={`grove ${placing ? 'placing' : ''}`} style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }}>
         {cells.map((c, i) => (
@@ -132,6 +134,20 @@ export default function Forest({ toast }: { toast: (s: string) => void }) {
           </div>
         ))}
       </div>
+
+      <h3 className="section-title">冒險收藏 <em>{s.finds.length ? `${s.finds.length} 件` : ''}</em></h3>
+      {s.finds.length === 0 ? (
+        <p className="muted">哪天沒記帳，{s.pet.name}會出門冒險，回來時帶一段故事和一個小東西；從願望鳥巢放下願望，還會得到稀有寶物 💎</p>
+      ) : (
+        <div className="finds">
+          {[...s.finds].reverse().map((f) => (
+            <button key={f.id} className={f.rare ? 'rare-find' : ''} onClick={() => toast(`${f.icon} ${f.name}｜${f.story}`)}>
+              <span>{f.icon}</span>
+              <small>{f.name}</small>
+            </button>
+          ))}
+        </div>
+      )}
 
       <section className="card cal">
         <div className="period-nav">

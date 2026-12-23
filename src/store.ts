@@ -98,6 +98,44 @@ export interface PetState {
   gamesDate: string;
   gamesPlayed: number;
   rewardDates: string[]; // days that already gave the first-log bonus
+  /** The day 墨墨 left on an adventure (no entries for a whole day), or null when home. */
+  away: string | null;
+  /** A find brought home that the user hasn't opened yet. */
+  newFind: string | null;
+}
+
+/** 「忍住了」: something the user wanted but didn't buy. */
+export interface Resisted {
+  id: string;
+  item: string;
+  amount: number;
+  category: string;
+  date: string;
+  createdAt: number;
+  /** Where the money went: a goal id, or 'stash' for the 亮晶晶存錢罐. */
+  to: string;
+}
+
+/** 願望鳥巢: a wish 墨墨 guards for 7 days before you decide. */
+export interface Wish {
+  id: string;
+  item: string;
+  amount: number;
+  added: string; // YYYY-MM-DD
+  decided?: 'skip' | 'buy';
+  decidedOn?: string;
+  /** Where the money went when skipped. */
+  to?: string;
+}
+
+/** Something 墨墨 brought home from an adventure, or a treasure from the nest. */
+export interface Find {
+  id: string;
+  icon: string;
+  name: string;
+  story: string;
+  date: string;
+  rare?: boolean;
 }
 
 export interface Placement {
@@ -119,6 +157,8 @@ export interface Settings {
   dismissed: string[];
   /** How jelly-like the pet is: soft / normal / super. */
   bounce: 'soft' | 'normal' | 'super';
+  /** How 墨墨 talks: 溫柔打氣 / 嘴砲吐槽 / 台式碎碎念. */
+  personality: 'gentle' | 'roast' | 'nag';
   /** When the last backup file was made (ms), 0 = never. */
   lastBackup: number;
   /** When the backup reminder was last closed (ms). */
@@ -141,6 +181,16 @@ export interface State {
   forest: Placement[];
   /** Days marked as 無消費日 (no spending), YYYY-MM-DD. */
   noSpend: string[];
+  /** 「忍住了」 entries. */
+  resisted: Resisted[];
+  /** 願望鳥巢. */
+  nest: Wish[];
+  /** 冒險收藏 and nest treasures. */
+  finds: Find[];
+  /** 亮晶晶存錢罐: saved money waiting for a savings goal. */
+  stash: number;
+  /** Days kept in the streak with a 羽毛. */
+  patched: string[];
   settings: Settings;
 }
 
@@ -204,10 +254,17 @@ const initialState = (): State => ({
     gamesDate: '',
     gamesPlayed: 0,
     rewardDates: [],
+    away: null,
+    newFind: null,
   },
   forest: [],
   noSpend: [],
-  settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id, fxRates: { ...DEFAULT_FX }, fxFee: 1.5, dismissed: [], bounce: 'normal', lastBackup: 0, backupNag: 0 },
+  resisted: [],
+  nest: [],
+  finds: [],
+  stash: 0,
+  patched: [],
+  settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id, fxRates: { ...DEFAULT_FX }, fxFee: 1.5, dismissed: [], bounce: 'normal', personality: 'gentle', lastBackup: 0, backupNag: 0 },
 });
 
 /** Bring older saved data up to date (new settings, the AI subscription category). */
@@ -217,6 +274,11 @@ function migrate(s: State): State {
     ...base,
     ...s,
     noSpend: s.noSpend ?? [],
+    resisted: s.resisted ?? [],
+    nest: s.nest ?? [],
+    finds: s.finds ?? [],
+    stash: s.stash ?? 0,
+    patched: s.patched ?? [],
     pet: { ...base.pet, ...s.pet },
     settings: { ...base.settings, ...s.settings, fxRates: { ...DEFAULT_FX, ...(s.settings?.fxRates ?? {}) } },
   };
@@ -227,6 +289,11 @@ function migrate(s: State): State {
     const at = cats.findIndex((c) => c.id === '其他');
     cats.splice(at < 0 ? cats.length : at, 0, C(AI_SUB, '🤖', '#5b6ee1', AI_SUB_KEYWORDS));
     out.categories = cats;
+  }
+  // 墨墨 no longer starves: older saves that were hungry start from a comfortable level
+  if (s.pet && !('away' in s.pet)) {
+    out.pet.fullness = Math.max(out.pet.fullness, 50);
+    out.pet.mood = Math.max(out.pet.mood, 50);
   }
   return out;
 }
@@ -399,6 +466,8 @@ export function loggedDates(s: State) {
   const set = new Set<string>();
   for (const t of s.txs) if (!t.auto) set.add(dateStr0(t.createdAt));
   for (const d of s.noSpend ?? []) set.add(d);
+  for (const r of s.resisted ?? []) set.add(dateStr0(r.createdAt));
+  for (const d of s.patched ?? []) set.add(d);
   return set;
 }
 const dateStr0 = (ts: number) => {

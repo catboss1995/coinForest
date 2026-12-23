@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bar, CategoryPicker, Field, Seg, Sheet, WalletSelect } from '../components/ui';
 import { budgetStatus, categoryOf, getState, update, useStore, type Budget, type Goal, type Loan, type Recurring } from '../store';
 import { money, prettyDate, today, uid } from '../utils';
+import { monthResisted, undoResist } from '../savings';
 
 type Tab = 'budget' | 'goal' | 'recurring' | 'loan';
 
@@ -88,6 +89,72 @@ function BudgetEditor({ b, onClose }: { b: Budget; onClose: () => void }) {
   );
 }
 
+/** 亮晶晶存錢罐 and the list of 忍住了 entries. */
+function Shinies({ toast }: { toast: (s: string) => void }) {
+  const s = useStore((s) => s);
+  const stash = s.stash ?? 0;
+  const list = [...(s.resisted ?? [])].reverse().slice(0, 15);
+  const m = monthResisted(s);
+  const open = s.goals.find((g) => !g.done);
+  return (
+    <>
+      {stash > 0 && (
+        <div className="card list-card shiny">
+          <div className="lc-head">
+            <span>✨ 亮晶晶存錢罐<small>還沒有存錢目標時，忍住和放下的錢先放這裡</small></span>
+            <b>{money(stash)}</b>
+          </div>
+          {open && (
+            <button
+              className="btn small"
+              onClick={() => {
+                let reached = false;
+                update((d) => {
+                  const g = d.goals.find((x) => x.id === open.id)!;
+                  g.saved += d.stash;
+                  d.stash = 0;
+                  for (const r of d.resisted) if (r.to === 'stash') r.to = g.id;
+                  for (const w of d.nest) if (w.to === 'stash') w.to = g.id;
+                  if (!g.done && g.saved >= g.target) {
+                    g.done = true;
+                    reached = true;
+                    d.pet.coins += 100;
+                    d.pet.mood = 100;
+                  }
+                });
+                toast(reached ? '🎉 目標達成！獲得 100 金幣' : `移到「${open.name}」了`);
+              }}
+            >
+              全部移到「{open.icon} {open.name}」
+            </button>
+          )}
+        </div>
+      )}
+      <h4>✋ 忍住了 <em className="muted">本月 {m.count} 次・省下 {money(m.total)}</em></h4>
+      {list.length === 0 ? (
+        <p className="muted">在記帳頁打「忍住 手搖 60」，{s.pet.name}會把沒花的錢變成亮晶晶，存進下面第一個還沒達成的存錢目標。</p>
+      ) : (
+        <ul className="rules">
+          {list.map((r) => (
+            <li key={r.id}>
+              <span>💎 {r.item} <b className="pos">{money(r.amount)}</b> <small className="muted">{prettyDate(r.date)}</small></span>
+              <button
+                className="icon-btn"
+                aria-label="刪除這筆忍住了"
+                onClick={() => {
+                  if (confirm(`刪除「${r.item}」這筆忍住了？存進去的 ${money(r.amount)} 也會拿出來。`)) undoResist(r.id);
+                }}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 function Goals({ toast }: { toast: (s: string) => void }) {
   const goals = useStore((s) => s.goals);
   const [edit, setEdit] = useState<Goal | null>(null);
@@ -110,6 +177,7 @@ function Goals({ toast }: { toast: (s: string) => void }) {
         </div>
       ))}
       <button className="btn block ghost" onClick={() => setEdit({ id: uid(), name: '', icon: '🎯', target: 0, saved: 0 })}>＋ 新增存錢目標</button>
+      <Shinies toast={toast} />
       {edit && (
         <Sheet title="存錢目標" onClose={() => setEdit(null)}>
           <div className="chips">

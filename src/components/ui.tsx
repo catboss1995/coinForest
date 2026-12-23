@@ -280,7 +280,7 @@ export function Bar({ value, color, label }: { value: number; color: string; lab
 
 export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 2200);
+    const t = setTimeout(onDone, Math.min(6000, 1800 + text.length * 50));
     return () => clearTimeout(t);
   }, [text, onDone]);
   return <div className="toast">{text}</div>;

@@ -6,8 +6,14 @@ import { parseEntry, parseRule } from '../parser';
 import { level, markNoSpend, petMood, replyForTx, rewardForLogging, stage } from '../pet';
 import { dateStr, pick, prettyDate, uid } from '../utils';
 import { burst, confetti, floatText, haptic } from '../fx';
+import { addWish, resist } from '../savings';
+import { say, voice } from '../voice';
 
-const HINTS = ['晚餐 300, 購物 1000', '昨天 加油 240', '薪水 42000', '咖啡 85、早餐 60', 'Claude 訂閱 20 USD', '無消費'];
+const HINTS = ['晚餐 300, 購物 1000', '昨天 加油 240', '薪水 42000', '咖啡 85、早餐 60', 'Claude 訂閱 20 USD', '無消費', '忍住 手搖 60', '想買 耳機 3000'];
+/** 「忍住 手搖 60」「忍住了 雞排 80」「沒買 外套 1200」 */
+const RESIST = /^(忍住了?|忍下來了?|沒買|不買了?)[\s:：,，]*/;
+/** 「想買 耳機 3000」「願望 包包 2000」 */
+const WISH = /^(想買|好想買|願望|鳥巢|放進鳥巢)[\s:：,，]*/;
 const NO_SPEND = /^(今天)?(無消費|沒消費|沒花錢|沒有花錢|零消費|今天沒花|無支出)[!！。.~～]*$/;
 
 export default function Chat({ go }: { go: (t: string) => void }) {
@@ -23,6 +29,7 @@ export default function Chat({ go }: { go: (t: string) => void }) {
   const endRef = useRef<HTMLDivElement>(null);
   const [anim, setAnim] = useState<'idle' | 'bounce'>('idle');
   const sendRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const headPet = useRef<HTMLDivElement>(null);
   const hop = () => {
     setAnim('bounce');
@@ -69,6 +76,43 @@ export default function Chat({ go }: { go: (t: string) => void }) {
 
     if (NO_SPEND.test(t.replace(/\s+/g, ''))) return noSpend(t);
 
+    const v = voice(s.settings.personality);
+    if (RESIST.test(t) || WISH.test(t)) {
+      const isWish = WISH.test(t);
+      const rest = t.replace(isWish ? WISH : RESIST, '');
+      const found = parseEntry(rest, s, 'TWD').map((it) => ({ ...it, item: it.item === '支出' || it.item === '收入' ? (isWish ? '想要的東西' : '沒買的東西') : it.item }));
+      if (!found.length) {
+        push([
+          { from: 'me', text: t },
+          { from: 'pet', text: isWish ? '想買什麼、大概多少錢呢？例如「想買 耳機 3000」🪺' : '忍住了什麼、省下多少呢？例如「忍住 手搖 60」✨' },
+        ]);
+        return;
+      }
+      if (isWish) {
+        const replies = found.map((it) => addWish(it.item, it.amount));
+        push([
+          { from: 'me', text: t },
+          { from: 'pet', text: `${replies.join('\n')}\n到「家」的願望鳥巢可以看倒數。` },
+        ]);
+        haptic(10);
+        burst(headPet.current, ['🪺', '🪶', '✨'], 8, 80);
+        hop();
+        return;
+      }
+      const lvBefore = level(s.pet.xp);
+      const res = resist(found.map((it) => ({ item: it.item, amount: it.amount, category: it.category })));
+      push([
+        { from: 'me', text: t },
+        { from: 'pet', text: res.reply },
+      ]);
+      haptic([10, 30, 10]);
+      hop();
+      if (res.gained) floatText(sendRef.current, `+${res.gained} 🪙`);
+      burst(headPet.current, ['💎', '✨', '🌟', res.back?.icon ?? '✨'], 12, 110);
+      if (level(getState().pet.xp) > lvBefore) confetti();
+      return;
+    }
+
     // teaching a rule?
     const rule = !/\d/.test(t) ? parseRule(t, s.categories) : null;
     if (rule) {
@@ -88,7 +132,7 @@ export default function Chat({ go }: { go: (t: string) => void }) {
     if (!items.length) {
       push([
         { from: 'me', text: t },
-        { from: 'pet', text: pick([`${name}看不懂金額耶～試試「午餐 120」這樣寫？`, '要告訴我多少錢喔！例如：咖啡 85', '我只會記帳啦 😆 輸入「項目 金額」就可以了！']) },
+        { from: 'pet', text: say(v.noAmount(name)) },
       ]);
       return;
     }
@@ -114,7 +158,7 @@ export default function Chat({ go }: { go: (t: string) => void }) {
     });
     push([
       { from: 'me', text: t },
-      { from: 'pet', text: settings.petReplies ? reply : reply.split('\n').filter((l) => /🪙|升級|預算|💱/.test(l)).join('\n') || '記好了！', txIds: ids },
+      { from: 'pet', text: settings.petReplies ? reply : reply.split('\n').filter((l) => /🪙|升級|預算|💱|🎒/.test(l)).join('\n') || '記好了！', txIds: ids },
     ]);
     haptic(12);
     hop();
@@ -129,11 +173,15 @@ export default function Chat({ go }: { go: (t: string) => void }) {
     <div className="page chat">
       <header className="chat-head">
         <div ref={headPet}>
-          <Pet mood={petMood(pet)} size={72} stageId={stage(lv).id} accessory={pet.accessory} anim={anim} />
+          {pet.away ? (
+            <div className="away-mini" aria-label={`${pet.name}出門冒險中`}>🎒</div>
+          ) : (
+            <Pet mood={petMood(pet)} size={72} stageId={stage(lv).id} accessory={pet.accessory} anim={anim} />
+          )}
         </div>
         <div>
           <b>{pet.name}</b>
-          <small>告訴我你今天花了什麼？</small>
+          <small>{pet.away ? '出門冒險中，記一筆就會回來' : '告訴我你今天花了什麼？'}</small>
         </div>
         <WalletSelect value={wallet} onChange={setWallet} />
       </header>
@@ -168,6 +216,8 @@ export default function Chat({ go }: { go: (t: string) => void }) {
 
       <div className="quick">
         <button onClick={() => noSpend('今天無消費')}>🌿 今天沒花錢</button>
+        <button onClick={() => { setText('忍住 '); inputRef.current?.focus(); }}>✋ 忍住了</button>
+        <button onClick={() => { setText('想買 '); inputRef.current?.focus(); }}>🪺 想買</button>
         <button onClick={() => setTransfer(true)}>🔁 轉帳</button>
         <button onClick={() => go('tools')}>🔄 重複交易</button>
         <button onClick={() => go('memory')}>🧠 {pet.name}的記憶</button>
@@ -179,7 +229,7 @@ export default function Chat({ go }: { go: (t: string) => void }) {
           send();
         }}
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={hint} enterKeyHint="send" aria-label="記帳輸入" />
+        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={hint} enterKeyHint="send" aria-label="記帳輸入" />
         <button ref={sendRef} className="send" type="submit" aria-label="送出" disabled={!text.trim()}>➤</button>
       </form>
 

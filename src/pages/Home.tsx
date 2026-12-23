@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import Pet from '../components/Pet';
 import ReviewCard from '../components/Review';
 import { BackupNudge } from '../components/Backup';
+import { FeatherOffer, NestCard, ResistedLine, StoryCard } from '../components/Nest';
+import { voice } from '../voice';
 import { Bar, Sheet, WalletEditor } from '../components/ui';
 import { budgetStatus, getState, periodRange, streak, update, useStore, walletBalance, type Wallet } from '../store';
 import { FOODS, feed, greeting, level, petMood, petThePet, stage, xpForLevel } from '../pet';
@@ -45,7 +47,8 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
     setAnim('bounce');
     setTimeout(() => setAnim('idle'), 600);
     burst(petRef.current, ['💕', '✨', '💗'], 6, 70);
-    if (petThePet()) setBubble(['嘿嘿～好舒服 💕', '再摸一下！', '最喜歡你了！', '尾巴蓬蓬的對吧？'][Math.floor(Math.random() * 4)]);
+    const lines = voice(getState().settings.personality).pet;
+    if (petThePet()) setBubble(lines[Math.floor(Math.random() * lines.length)]);
     else setBubble(greeting(getState()));
   };
 
@@ -61,7 +64,7 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
       burst(petRef.current, ['✨', '😋', '💛'], 6, 60);
       if (level(getState().pet.xp) > lvBefore) confetti();
     });
-    setBubble('嗯嗯～好好吃！謝謝你 😋');
+    setBubble(voice(getState().settings.personality).fed[0]);
     setTimeout(() => setAnim('idle'), 2400);
   };
 
@@ -99,10 +102,23 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
       </header>
 
       <section className="pet-stage">
-        <div className="bubble" key={bubble}>{bubble}</div>
-        <div ref={petRef} className="pet-holder">
-          <Pet mood={mood} size={190} stageId={st.id} accessory={p.accessory} anim={anim} onClick={tapPet} lively />
-        </div>
+        {p.away ? (
+          <>
+            <div className="bubble">{voice(s.settings.personality).away(p.name)[0]}</div>
+            <div ref={petRef} className="pet-holder away-scene" aria-label={`${p.name}出門冒險中`}>
+              <span className="away-sign">🪧</span>
+              <span className="away-steps">🐾 🐾 🐾</span>
+              <button className="btn small" onClick={() => go('chat')}>去記一筆</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="bubble" key={bubble}>{bubble}</div>
+            <div ref={petRef} className="pet-holder">
+              <Pet mood={mood} size={190} stageId={st.id} accessory={p.accessory} anim={anim} onClick={tapPet} lively />
+            </div>
+          </>
+        )}
         <div className="pet-name">
           {p.name} <span className="lv">Lv.{lv} · {st.name}</span>
         </div>
@@ -147,9 +163,13 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
             })()}
           </div>
         )}
+        <ResistedLine />
       </section>
 
+      <StoryCard />
+      <FeatherOffer toast={toast} />
       <ReviewCard go={go} />
+      <NestCard toast={toast} />
       <BackupNudge toast={toast} />
 
       <h3 className="section-title">錢包</h3>
