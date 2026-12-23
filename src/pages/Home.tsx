@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import Pet from '../components/Pet';
+import ReviewCard from '../components/Review';
 import { Bar, Sheet, WalletEditor } from '../components/ui';
 import { budgetStatus, getState, periodRange, streak, update, useStore, walletBalance, type Wallet } from '../store';
 import { FOODS, feed, greeting, level, petMood, petThePet, stage, xpForLevel } from '../pet';
@@ -127,6 +128,8 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
           </div>
         )}
       </section>
+
+      <ReviewCard go={go} />
 
       <h3 className="section-title">錢包</h3>
       <div className="wallets">

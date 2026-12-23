@@ -68,6 +68,35 @@ export function rewardForLogging(s: State, count: number): Reward {
   return { coins, firstToday, levelUp, streak: st };
 }
 
+/** Mark today as a 無消費日. Returns what the pet says. */
+export function markNoSpend(): string {
+  const t = today();
+  const s = getState();
+  const name = s.pet.name;
+  const spentToday = s.txs.some((x) => x.kind === 'expense' && x.date === t && !x.auto);
+  if (spentToday) return `今天已經有記到支出了喔～如果是記錯，可以到明細刪掉再按一次 🌿`;
+  if (s.noSpend.includes(t)) return `今天已經是無消費日了，${name}都記得 🌿`;
+  let reply = '';
+  update((d) => {
+    d.noSpend.push(t);
+    if (d.noSpend.length > 800) d.noSpend = d.noSpend.slice(-800);
+    const r = rewardForLogging(d, 0);
+    d.pet.mood = clamp(d.pet.mood + 8, 0, 100);
+    const levelUp = gainXp(d, 10);
+    const monthKey = t.slice(0, 7);
+    const count = d.noSpend.filter((x) => x.startsWith(monthKey)).length;
+    const parts = [
+      pick(['一毛都沒花，好厲害！存錢罐笑開了 🐷', '無消費日達成！省下來的都是未來的自己的 ✨', `今天零支出，${name}幫你在森林種一棵安靜的小樹 🌿`]),
+      `這個月第 ${count} 個無消費日。`,
+    ];
+    if (r.coins) parts.push(r.firstToday ? `森林種下一棵新樹 🌱 +${r.coins} 🪙` : `+${r.coins} 🪙`);
+    if (r.firstToday && r.streak > 0 && r.streak % 7 === 0) parts.push(`連續 ${r.streak} 天！獎勵 50 金幣 🎉`);
+    if (levelUp || r.levelUp) parts.push(`✨ ${name}升級了！現在是 Lv.${level(d.pet.xp)}`);
+    reply = parts.join('\n');
+  });
+  return reply;
+}
+
 export const FOODS = [
   { id: 'nuts', name: '堅果', icon: '🥜', price: 5, full: 15, mood: 2 },
   { id: 'berry', name: '藍莓', icon: '🫐', price: 12, full: 30, mood: 6 },

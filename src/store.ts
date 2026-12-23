@@ -111,6 +111,12 @@ export interface Settings {
   petReplies: boolean;
   showBudget: boolean;
   defaultWallet: string;
+  /** TWD per 1 unit of each foreign currency, used to convert foreign spending typed in chat. */
+  fxRates: Record<string, number>;
+  /** Overseas card fee added on top of converted foreign spending, in percent. */
+  fxFee: number;
+  /** Review cards (weekly / monthly) the user has closed, e.g. "week:2026-12-21". */
+  dismissed: string[];
 }
 
 export interface State {
@@ -127,6 +133,8 @@ export interface State {
   chat: ChatMsg[];
   pet: PetState;
   forest: Placement[];
+  /** Days marked as 無消費日 (no spending), YYYY-MM-DD. */
+  noSpend: string[];
   settings: Settings;
 }
 
@@ -138,17 +146,24 @@ const C = (id: string, icon: string, color: string, keywords: string, kind: 'exp
   keywords: keywords.split(' ').filter(Boolean),
 });
 
+export const AI_SUB = 'AI 與數位訂閱';
+const AI_SUB_KEYWORDS =
+  '訂閱 月費 年費 claude chatgpt openai gemini copilot cursor midjourney perplexity api 儲值 token github vercel netlify 網域 主機 雲端 icloud google one dropbox notion canva adobe figma netflix spotify youtube premium disney kkbox apple music';
+
+export const DEFAULT_FX: Record<string, number> = { USD: 32, JPY: 0.21, EUR: 34, HKD: 4.1, CNY: 4.4, KRW: 0.023, GBP: 41 };
+
 export const DEFAULT_CATEGORIES: Category[] = [
   C('餐飲', '🍱', '#f28c38', '早餐 午餐 晚餐 宵夜 早午餐 點心 下午茶 飯 麵 便當 咖啡 飲料 奶茶 手搖 茶 餐 吃 食 火鍋 燒肉 拉麵 壽司 披薩 漢堡 麥當勞 肯德基 摩斯 星巴克 小吃 水果 零食 甜點 蛋糕 麵包 外送 ubereats foodpanda 超商'),
   C('交通', '🚗', '#4a90d9', '加油 油錢 捷運 公車 客運 高鐵 台鐵 火車 計程車 小黃 uber 停車 機票 悠遊卡 一卡通 etc 過路費 機車 保養 洗車 youbike 共享'),
   C('購物', '🛍️', '#d96ba0', '購物 衣服 褲子 鞋 包包 外套 網購 蝦皮 momo pchome 淘寶 化妝 保養品 3c 手機 耳機 電腦 飾品'),
-  C('娛樂', '🎮', '#9b6bd9', '電影 遊戲 ktv 唱歌 演唱會 展覽 netflix spotify 訂閱 旅遊 住宿 飯店 門票 桌遊 健身 運動 球'),
+  C('娛樂', '🎮', '#9b6bd9', '電影 遊戲 ktv 唱歌 演唱會 展覽 旅遊 住宿 飯店 門票 桌遊 健身 運動 球'),
   C('居家', '🏠', '#5aa469', '房租 租金 水費 電費 瓦斯 網路 電話費 管理費 傢俱 家電 房貸'),
   C('日用', '🧻', '#8aa3b5', '日用 衛生紙 洗髮 沐浴 牙膏 清潔 洗衣 全聯 家樂福 好市多 屈臣氏 康是美 雜貨'),
   C('醫療', '💊', '#e05d5d', '看醫生 醫院 診所 藥 掛號 牙醫 健檢 保險'),
   C('教育', '📚', '#c9a227', '書 課 補習 學費 課程 文具 考試 線上課'),
   C('社交', '🎁', '#e07b9b', '禮物 紅包 聚餐 請客 喜酒 份子 捐款'),
   C('寵物', '🐾', '#b07b4f', '寵物 飼料 貓砂 獸醫 罐罐'),
+  C(AI_SUB, '🤖', '#5b6ee1', AI_SUB_KEYWORDS),
   C('其他', '📦', '#9e9e9e', ''),
   C('薪水', '💼', '#3f8f5f', '薪水 薪資 月薪 工資 打工', 'income'),
   C('獎金', '🎉', '#2fa37c', '獎金 年終 分紅 中獎 發票', 'income'),
@@ -185,8 +200,30 @@ const initialState = (): State => ({
     rewardDates: [],
   },
   forest: [],
-  settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id },
+  noSpend: [],
+  settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id, fxRates: { ...DEFAULT_FX }, fxFee: 1.5, dismissed: [] },
 });
+
+/** Bring older saved data up to date (new settings, the AI subscription category). */
+function migrate(s: State): State {
+  const base = initialState();
+  const out: State = {
+    ...base,
+    ...s,
+    noSpend: s.noSpend ?? [],
+    pet: { ...base.pet, ...s.pet },
+    settings: { ...base.settings, ...s.settings, fxRates: { ...DEFAULT_FX, ...(s.settings?.fxRates ?? {}) } },
+  };
+  if (!out.categories.some((c) => c.id === AI_SUB)) {
+    const cats = out.categories.map((c) =>
+      c.id === '娛樂' ? { ...c, keywords: c.keywords.filter((k) => !['netflix', 'spotify', '訂閱'].includes(k)) } : c,
+    );
+    const at = cats.findIndex((c) => c.id === '其他');
+    cats.splice(at < 0 ? cats.length : at, 0, C(AI_SUB, '🤖', '#5b6ee1', AI_SUB_KEYWORDS));
+    out.categories = cats;
+  }
+  return out;
+}
 
 const KEY = 'coinforest:v1';
 
@@ -194,9 +231,7 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const s = JSON.parse(raw) as State;
-      const base = initialState();
-      return { ...base, ...s, pet: { ...base.pet, ...s.pet }, settings: { ...base.settings, ...s.settings } };
+      return migrate(JSON.parse(raw) as State);
     }
   } catch {
     /* ignore corrupt storage */
@@ -229,7 +264,7 @@ export function update(fn: (draft: State) => void) {
 }
 
 export function replaceState(s: State) {
-  state = { ...initialState(), ...s };
+  state = migrate(s);
   save();
   listeners.forEach((l) => l());
 }
@@ -315,6 +350,7 @@ export function categoryOf(s: State, id: string) {
 export function loggedDates(s: State) {
   const set = new Set<string>();
   for (const t of s.txs) if (!t.auto) set.add(dateStr0(t.createdAt));
+  for (const d of s.noSpend ?? []) set.add(d);
   return set;
 }
 const dateStr0 = (ts: number) => {

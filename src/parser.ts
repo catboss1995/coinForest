@@ -7,6 +7,36 @@ export interface ParsedItem {
   kind: 'expense' | 'income';
   category: string;
   date: string;
+  note?: string;
+}
+
+/** Words people type for foreign currencies → ISO code. */
+const CUR_WORDS: [RegExp, string][] = [
+  [/US\$|USD|美金|美元|鎂/i, 'USD'],
+  [/JPY|日幣|日圓|日元|円/i, 'JPY'],
+  [/EUR|歐元|€/i, 'EUR'],
+  [/HKD|港幣|港元/i, 'HKD'],
+  [/CNY|RMB|人民幣/i, 'CNY'],
+  [/KRW|韓元|韓幣|₩/i, 'KRW'],
+  [/GBP|英鎊|£/i, 'GBP'],
+];
+
+function detectCurrency(seg: string): { cur: string; rest: string } | null {
+  for (const [re, cur] of CUR_WORDS) if (re.test(seg)) return { cur, rest: seg.replace(re, ' ') };
+  return null;
+}
+
+/** Convert a foreign amount into the wallet's currency, adding the overseas fee. */
+export function convertForeign(amount: number, cur: string, walletCur: string, rates: Record<string, number>, feePct: number) {
+  if (cur === walletCur) return null;
+  const toTwd = cur === 'TWD' ? 1 : rates[cur];
+  const walletRate = walletCur === 'TWD' ? 1 : rates[walletCur];
+  if (!toTwd || !walletRate) return null;
+  const fee = cur === 'TWD' ? 0 : feePct;
+  const value = Math.round(((amount * toTwd * (1 + fee / 100)) / walletRate) * 100) / 100;
+  const shown = walletCur === 'TWD' ? Math.round(value) : value;
+  const note = `原 ${amount} ${cur}，匯率約 ${toTwd}${fee ? `，含 ${fee}% 海外手續費` : ''}`;
+  return { amount: shown, note };
 }
 
 const CN_NUM: Record<string, number> = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -67,7 +97,7 @@ export function categorize(item: string, kind: 'expense' | 'income', cats: Categ
 }
 
 /** "晚餐 300, 購物 1000" → two items. Returns [] if no amount found. */
-export function parseEntry(text: string, s: State): ParsedItem[] {
+export function parseEntry(text: string, s: State, walletCur = 'TWD'): ParsedItem[] {
   const { date, rest } = detectDate(text);
   const segs = rest
     .replace(/(\d),(\d{3})/g, '$1$2')
@@ -77,12 +107,22 @@ export function parseEntry(text: string, s: State): ParsedItem[] {
   const out: ParsedItem[] = [];
   for (const seg of segs) {
     const forceIncome = /^\+/.test(seg);
-    const a = parseAmount(seg.replace(/^[+-]/, ''));
+    const fx = detectCurrency(seg);
+    const a = parseAmount((fx ? fx.rest : seg).replace(/^[+-]/, ''));
     if (!a || a.amount <= 0) continue;
     let item = a.rest.replace(/[$＄]|NT|TWD/gi, '').replace(/\s+/g, ' ').trim();
+    let amount = a.amount;
+    let note: string | undefined;
+    if (fx) {
+      const c = convertForeign(a.amount, fx.cur, walletCur, s.settings.fxRates ?? {}, s.settings.fxFee ?? 0);
+      if (c) {
+        amount = c.amount;
+        note = c.note;
+      }
+    }
     const kind: 'expense' | 'income' = forceIncome || INCOME_HINT.test(item) ? 'income' : 'expense';
     if (!item) item = kind === 'income' ? '收入' : '支出';
-    out.push({ item, amount: a.amount, kind, category: categorize(item, kind, s.categories, s.rules), date });
+    out.push({ item, amount, kind, category: categorize(item, kind, s.categories, s.rules), date, note });
   }
   return out;
 }

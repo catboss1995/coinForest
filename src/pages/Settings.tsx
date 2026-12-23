@@ -144,6 +144,49 @@ function Categories() {
   );
 }
 
+const FX_NAMES: Record<string, string> = { USD: '美金', JPY: '日幣', EUR: '歐元', HKD: '港幣', CNY: '人民幣', KRW: '韓元', GBP: '英鎊' };
+
+function FxSettings() {
+  const fx = useStore((s) => s.settings.fxRates);
+  const fee = useStore((s) => s.settings.fxFee);
+  return (
+    <section className="card">
+      <h3>💱 外幣換算</h3>
+      <p className="muted">記帳時打「API 儲值 20 USD」或「拉麵 980 日幣」，會用這裡的匯率換成台幣，再加上海外手續費。匯率是大約值，可以自己改成最新的。</p>
+      <div className="fx-grid">
+        {Object.keys(FX_NAMES).map((cur) => (
+          <label key={cur}>
+            <span>1 {FX_NAMES[cur]}＝</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="any"
+              min="0"
+              value={fx[cur] ?? ''}
+              onChange={(e) => update((s) => { s.settings.fxRates = { ...s.settings.fxRates, [cur]: parseFloat(e.target.value) || 0 }; })}
+              aria-label={`${FX_NAMES[cur]}匯率`}
+            />
+            <span>元</span>
+          </label>
+        ))}
+        <label>
+          <span>手續費</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.1"
+            min="0"
+            value={fee}
+            onChange={(e) => update((s) => { s.settings.fxFee = parseFloat(e.target.value) || 0; })}
+            aria-label="海外手續費百分比"
+          />
+          <span>%</span>
+        </label>
+      </div>
+    </section>
+  );
+}
+
 export default function Settings({ toast }: { toast: (s: string) => void }) {
   const settings = useStore((s) => s.settings);
   const name = useStore((s) => s.pet.name);
@@ -173,6 +216,7 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
         {toggle('petReplies', `${name}的回應`, '記帳時收到回覆和評論')}
         {toggle('showBudget', '顯示預算餘額', '記帳時告訴你預算還剩多少')}
       </section>
+      <FxSettings />
       <Categories />
       <section className="card">
         <h3>💾 資料</h3>
@@ -203,7 +247,7 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
           }}
         />
       </section>
-      <p className="muted center">金幣森林 v0.1</p>
+      <p className="muted center">金幣森林 v0.2</p>
     </div>
   );
 }

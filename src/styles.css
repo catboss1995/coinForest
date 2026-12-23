@@ -337,3 +337,14 @@ details summary { color: var(--brand-2); font-size: 14px; cursor: pointer; margi
 .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #2f2a22; color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 100; font-size: 14px; animation: fade 0.2s; max-width: calc(100% - 32px); text-align: center; }
 .onboarding { padding: 32px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .onboarding .field, .onboarding .row2 { width: 100%; text-align: left; }
+
+/* weekly / monthly review */
+.review p { margin: 6px 0; }
+.review h4 { margin: 12px 0 4px; }
+.review-head { display: flex; align-items: center; justify-content: space-between; }
+.review-head h3 { margin: 0; }
+.review-list { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
+.review-list li { display: flex; justify-content: space-between; font-size: 15px; }
+.fx-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.fx-grid label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.fx-grid input { width: 100%; }

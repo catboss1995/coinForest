@@ -3,10 +3,11 @@ import Pet from '../components/Pet';
 import { TransferForm, TxEditor, TxRow, WalletSelect } from '../components/ui';
 import { getState, update, useStore, type ChatMsg, type Tx } from '../store';
 import { parseEntry, parseRule } from '../parser';
-import { level, petMood, replyForTx, rewardForLogging, stage } from '../pet';
+import { level, markNoSpend, petMood, replyForTx, rewardForLogging, stage } from '../pet';
 import { dateStr, pick, prettyDate, uid } from '../utils';
 
-const HINTS = ['晚餐 300, 購物 1000', '昨天 加油 240', '薪水 42000', '咖啡 85、早餐 60'];
+const HINTS = ['晚餐 300, 購物 1000', '昨天 加油 240', '薪水 42000', '咖啡 85、早餐 60', 'Claude 訂閱 20 USD', '無消費'];
+const NO_SPEND = /^(今天)?(無消費|沒消費|沒花錢|沒有花錢|零消費|今天沒花|無支出)[!！。.~～]*$/;
 
 export default function Chat({ go }: { go: (t: string) => void }) {
   const chat = useStore((s) => s.chat);
@@ -32,12 +33,24 @@ export default function Chat({ go }: { go: (t: string) => void }) {
       if (s.chat.length > 300) s.chat = s.chat.slice(-300);
     });
 
+  const noSpend = (said: string) => {
+    const reply = markNoSpend();
+    push([
+      { from: 'me', text: said },
+      { from: 'pet', text: reply },
+    ]);
+    setAnim('bounce');
+    setTimeout(() => setAnim('idle'), 700);
+  };
+
   const send = () => {
     const t = text.trim();
     if (!t) return;
     setText('');
     const s = getState();
     const name = s.pet.name;
+
+    if (NO_SPEND.test(t.replace(/\s+/g, ''))) return noSpend(t);
 
     // teaching a rule?
     const rule = !/\d/.test(t) ? parseRule(t, s.categories) : null;
@@ -53,7 +66,8 @@ export default function Chat({ go }: { go: (t: string) => void }) {
       return;
     }
 
-    const items = parseEntry(t, s);
+    const walletCur = s.wallets.find((w) => w.id === wallet)?.currency ?? 'TWD';
+    const items = parseEntry(t, s, walletCur);
     if (!items.length) {
       push([
         { from: 'me', text: t },
@@ -68,14 +82,18 @@ export default function Chat({ go }: { go: (t: string) => void }) {
       for (const it of items) {
         const id = uid();
         ids.push(id);
-        d.txs.push({ id, walletId: wallet, kind: it.kind, item: it.item, amount: it.amount, date: it.date, note: '', category: it.category, createdAt: Date.now() });
+        d.txs.push({ id, walletId: wallet, kind: it.kind, item: it.item, amount: it.amount, date: it.date, note: it.note ?? '', category: it.category, createdAt: Date.now() });
       }
+      // spending logged for a day that was marked 無消費日 un-marks it
+      d.noSpend = d.noSpend.filter((day) => !items.some((it) => it.kind === 'expense' && it.date === day));
       const r = rewardForLogging(d, items.length);
       reply = replyForTx(d, items, r);
+      const fx = items.filter((it) => it.note);
+      if (fx.length) reply += `\n💱 外幣已換算：${fx.map((it) => `${it.item}（${it.note}）`).join('、')}`;
     });
     push([
       { from: 'me', text: t },
-      { from: 'pet', text: settings.petReplies ? reply : reply.split('\n').filter((l) => /🪙|升級|預算/.test(l)).join('\n') || '記好了！', txIds: ids },
+      { from: 'pet', text: settings.petReplies ? reply : reply.split('\n').filter((l) => /🪙|升級|預算|💱/.test(l)).join('\n') || '記好了！', txIds: ids },
     ]);
     setAnim('bounce');
     setTimeout(() => setAnim('idle'), 700);
@@ -123,6 +141,7 @@ export default function Chat({ go }: { go: (t: string) => void }) {
       </div>
 
       <div className="quick">
+        <button onClick={() => noSpend('今天無消費')}>🌿 今天沒花錢</button>
         <button onClick={() => setTransfer(true)}>🔁 轉帳</button>
         <button onClick={() => go('tools')}>🔄 重複交易</button>
         <button onClick={() => go('memory')}>🧠 {pet.name}的記憶</button>
