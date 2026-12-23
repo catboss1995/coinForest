@@ -494,3 +494,10 @@ details summary { color: var(--brand-2); font-size: 14px; cursor: pointer; margi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* backup */
+.backup-when { font-size: 14px; margin: 4px 0 10px; color: var(--brand-2); font-weight: 600; }
+.backup-nudge { background: linear-gradient(135deg, #fff6dc, #fdebc4); color: #4a3510; }
+.backup-nudge small { display: block; margin-top: 4px; color: #7a6440; }
+.backup-nudge .btn-row { margin-top: 10px; }
+@media (prefers-color-scheme: dark) { .backup-nudge { background: linear-gradient(135deg, #4a3d22, #5a4320); color: #ffe8c2; } .backup-nudge small { color: #e7cf9f; } }

@@ -119,6 +119,10 @@ export interface Settings {
   dismissed: string[];
   /** How jelly-like the pet is: soft / normal / super. */
   bounce: 'soft' | 'normal' | 'super';
+  /** When the last backup file was made (ms), 0 = never. */
+  lastBackup: number;
+  /** When the backup reminder was last closed (ms). */
+  backupNag: number;
 }
 
 export interface State {
@@ -203,7 +207,7 @@ const initialState = (): State => ({
   },
   forest: [],
   noSpend: [],
-  settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id, fxRates: { ...DEFAULT_FX }, fxFee: 1.5, dismissed: [], bounce: 'normal' },
+  settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id, fxRates: { ...DEFAULT_FX }, fxFee: 1.5, dismissed: [], bounce: 'normal', lastBackup: 0, backupNag: 0 },
 });
 
 /** Bring older saved data up to date (new settings, the AI subscription category). */
@@ -328,6 +332,48 @@ export function useArt() {
 }
 
 export const getArt = () => art;
+
+/** Replace all uploaded art at once (used by restore). */
+export function replaceArt(next: Partial<Record<ArtSlot, string>>) {
+  art = { ...next };
+  try {
+    localStorage.setItem(ART_KEY, JSON.stringify(art));
+  } catch {
+    /* too big: keep in memory for this session */
+  }
+  artListeners.forEach((l) => l());
+}
+
+// ---------- backup ----------
+
+export interface BackupFile {
+  app: 'coinforest';
+  version: 2;
+  savedAt: number;
+  state: State;
+  art: Partial<Record<ArtSlot, string>>;
+}
+
+/** Everything needed to move to a new phone: the data plus the pet you drew. */
+export function makeBackup(): string {
+  const now = Date.now();
+  update((d) => {
+    d.settings.lastBackup = now;
+  });
+  const file: BackupFile = { app: 'coinforest', version: 2, savedAt: now, state: getState(), art: getArt() };
+  return JSON.stringify(file);
+}
+
+/** Accepts both the new backup file and the older one (plain state). Throws if it isn't a backup. */
+export function restoreBackup(text: string): { savedAt?: number; txs: number } {
+  const raw = JSON.parse(text);
+  const isNew = raw && raw.app === 'coinforest' && raw.state;
+  const s = (isNew ? raw.state : raw) as State;
+  if (!s || !Array.isArray(s.txs) || !Array.isArray(s.wallets)) throw new Error('not a backup');
+  replaceState(s);
+  if (isNew && raw.art && typeof raw.art === 'object') replaceArt(raw.art);
+  return { savedAt: isNew ? raw.savedAt : undefined, txs: s.txs.length };
+}
 
 // ---------- derived helpers ----------
 

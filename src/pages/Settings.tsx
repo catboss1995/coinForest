@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import Pet, { BOUNCE, type Bounce } from '../components/Pet';
 import { Field, Seg } from '../components/ui';
-import { ART_SLOTS, getState, replaceState, resetState, setArt, update, useArt, useStore, type ArtSlot, type State } from '../store';
+import { ART_SLOTS, getState, resetState, restoreBackup, setArt, update, useArt, useStore, type ArtSlot } from '../store';
 import { parseRule } from '../parser';
+import { backupAge, saveBackup } from '../components/Backup';
 import { download, fileToDataUrl, uid } from '../utils';
 
 export function Memory() {
@@ -191,6 +192,7 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
   const settings = useStore((s) => s.settings);
   const name = useStore((s) => s.pet.name);
   const file = useRef<HTMLInputElement>(null);
+  const lastBackup = useStore((s) => s.settings.lastBackup ?? 0);
   const toggle = (k: 'petReplies' | 'showBudget', label: string, desc: string) => (
     <label className="toggle">
       <span>{label}<small>{desc}</small></span>
@@ -229,34 +231,46 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
       <Categories />
       <section className="card">
         <h3>💾 資料</h3>
-        <p className="muted">所有資料只存在這支手機的瀏覽器裡。換手機前記得先備份！</p>
+        <p className="muted">所有資料只存在這支手機的瀏覽器裡，清除瀏覽器資料或換手機前，記得先備份！備份檔包含帳目、錢包、設定、{name}的成長和你畫的角色。</p>
+        <p className="backup-when">🕒 {backupAge(lastBackup)}</p>
         <div className="btn-col">
-          <button className="btn ghost" onClick={exportCsv}>匯出 CSV（Excel 可開）</button>
-          <button className="btn ghost" onClick={() => download(`coinforest-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(getState()), 'application/json')}>備份全部資料</button>
+          <button
+            className="btn"
+            onClick={async (e) => {
+              const r = await saveBackup(e.currentTarget);
+              if (r !== 'cancelled') toast(r === 'shared' ? '備份檔已分享 📦' : '備份檔已下載 📦');
+            }}
+          >
+            📦 備份全部資料
+          </button>
+          <small className="muted">手機上會跳出分享選單，可以存到 Google 雲端硬碟、傳到 LINE 或寄給自己。</small>
           <button className="btn ghost" onClick={() => file.current?.click()}>從備份還原</button>
+          <button className="btn ghost" onClick={exportCsv}>匯出 CSV（Excel 可開）</button>
           <button className="btn ghost danger" onClick={() => { if (confirm('確定清除所有資料？此動作無法復原。')) { resetState(); toast('已重置'); } }}>清除所有資料</button>
         </div>
         <input
           ref={file}
           type="file"
-          accept="application/json"
+          accept="application/json,.json"
           hidden
           onChange={async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;
             try {
-              const s = JSON.parse(await f.text()) as State;
-              if (!Array.isArray(s.txs) || !Array.isArray(s.wallets)) throw new Error();
-              replaceState(s);
-              toast('還原成功！');
+              const text = await f.text();
+              if (getState().txs.length && !confirm('還原會用備份檔取代這支手機目前的資料，確定嗎？')) return;
+              const r = restoreBackup(text);
+              const when = r.savedAt ? `（${new Date(r.savedAt).toLocaleDateString('zh-TW')} 的備份）` : '';
+              toast(`還原成功！共 ${r.txs} 筆帳 ${when}`);
             } catch {
               alert('這不是有效的備份檔');
+            } finally {
+              e.target.value = '';
             }
-            e.target.value = '';
           }}
         />
       </section>
-      <p className="muted center">金幣森林 v0.3</p>
+      <p className="muted center">金幣森林 v0.4</p>
     </div>
   );
 }
