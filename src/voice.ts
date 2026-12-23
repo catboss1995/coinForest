@@ -67,7 +67,7 @@ const gentle: Lib = {
   back: (name) => [`${name}冒險回來了！帶了禮物給你 🎁`, `你回來了～${name}也剛好冒險回來 🎒`],
   wishAdd: (item) => [`「${item}」放進鳥巢了 🪺 我幫你守 7 天，到時候再問你還想不想要`],
   wishDay7: (item) => `我守了 7 天「${item}」，你還想要嗎？`,
-  wishSkip: (item, a) => [`不買「${item}」了，${a} 變成亮晶晶收起來 ✨ 送你一個寶物！`],
+  wishSkip: (item, a) => [`不買「${item}」了，${a} 變成亮晶晶收起來 ✨`],
   wishBuy: (item) => [`想了 7 天還是喜歡，那就是真的需要！祝你買得開心 💕`, `「${item}」值得！好好享受它吧 ✨`],
   wishEarly: (item, left) => [`還有 ${left} 天，不過你決定就好，祝你買得開心 💕`],
 };
@@ -105,7 +105,7 @@ const roast: Lib = {
   back: (name) => [`${name}回來了，看你終於記帳，牠勉強原諒你 🎒`, `知道要記帳了？${name}帶了點東西回來`],
   wishAdd: (item) => [`「${item}」先關進鳥巢 🪺 7 天後你可能就忘了它長怎樣`],
   wishDay7: (item) => `「${item}」在鳥巢放 7 天了，還想要？說實話`,
-  wishSkip: (item, a) => [`看吧，「${item}」根本不需要，${a} 存起來，送你一個寶物當獎勵 😏`],
+  wishSkip: (item, a) => [`看吧，「${item}」根本不需要，${a} 存起來，算你有定力 😏`],
   wishBuy: (item) => [`想了 7 天還想要，好啦准了，買吧 🛒`, `「${item}」通過考驗，算它厲害`],
   wishEarly: (item, left) => [`才剩 ${left} 天你就撐不住？好啦你的錢你決定`],
 };
@@ -143,7 +143,7 @@ const nag: Lib = {
   back: (name) => [`${name}回來了！出去一趟還帶東西回來，比你會存 🎒`, `終於記帳了，${name}在外面都在想你有沒有亂花錢`],
   wishAdd: (item) => [`「${item}」先放鳥巢 🪺 等 7 天，很多東西放一放就不想要了`],
   wishDay7: (item) => `「${item}」放 7 天了，你現在老實講，還想不想要？`,
-  wishSkip: (item, a) => [`對嘛，「${item}」不買也沒差，${a} 存起來，送你一個寶物`],
+  wishSkip: (item, a) => [`對嘛，「${item}」不買也沒差，${a} 存起來，這樣才對`],
   wishBuy: (item) => [`想了 7 天還想要，那就買吧，買了要好好用喔`, `「${item}」買了不要放著積灰塵`],
   wishEarly: (item, left) => [`還有 ${left} 天你就要買？好吧，你自己的錢，買了要用`],
 };

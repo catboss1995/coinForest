@@ -131,6 +131,8 @@ export function skipWish(id: string): { text: string; icon?: string } {
       d.finds.push(t);
       parts.push(`獲得稀有寶物：${t.icon} ${t.name}`);
       res.icon = t.icon;
+    } else {
+      parts.push('（守滿 7 天再放下，還會得到稀有寶物）');
     }
     d.pet.coins += full ? 30 : 10;
     d.pet.mood = clamp(d.pet.mood + 15, 0, 100);
