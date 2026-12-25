@@ -49,11 +49,13 @@ export interface Recurring {
   category: string;
   freq: 'daily' | 'weekly' | 'monthly' | 'yearly';
   next: string;
+  /** Shown on each entry it creates, e.g. which card pays it. */
+  note?: string;
 }
 
 export interface Budget {
   id: string;
-  category: string; // '*' = all expenses
+  category: string; // '*' = all expenses, '*var' = everyday spending (leaves out 重複交易)
   period: 'week' | 'month';
   amount: number;
 }
@@ -434,6 +436,7 @@ export function makeBackup(): string {
 /** Accepts both the new backup file and the older one (plain state). Throws if it isn't a backup. */
 export function restoreBackup(text: string): { savedAt?: number; txs: number } {
   const raw = JSON.parse(text);
+  if (raw && raw.kind === 'import') throw new Error('import file, not a backup');
   const isNew = raw && raw.app === 'coinforest' && raw.state;
   const s = (isNew ? raw.state : raw) as State;
   if (!s || !Array.isArray(s.txs) || !Array.isArray(s.wallets)) throw new Error('not a backup');
@@ -498,10 +501,29 @@ export function periodRange(period: 'week' | 'month', ref = today()): [string, s
   return [start, addDays(start, 6)];
 }
 
+/** Budget over everyday spending: every expense except the ones 重複交易 logs by itself. */
+export const VAR_BUDGET = '*var';
+
+export function budgetLabel(b: Budget) {
+  return b.category === '*' ? '總預算' : b.category === VAR_BUDGET ? '變動支出預算' : `${b.category}預算`;
+}
+
+/** The budget that covers all spending, if any (總預算 first, then 變動支出). */
+export function totalBudget(s: State, period?: Budget['period']) {
+  const ok = (b: Budget) => !period || b.period === period;
+  return s.budgets.find((b) => b.category === '*' && ok(b)) ?? s.budgets.find((b) => b.category === VAR_BUDGET && ok(b));
+}
+
+function budgetCovers(b: Budget, t: Tx) {
+  if (b.category === '*') return true;
+  if (b.category === VAR_BUDGET) return !t.auto;
+  return t.category === b.category;
+}
+
 export function budgetStatus(s: State, b: Budget) {
   const [from, to] = periodRange(b.period);
   const spent = s.txs
-    .filter((t) => t.kind === 'expense' && t.date >= from && t.date <= to && (b.category === '*' || t.category === b.category))
+    .filter((t) => t.kind === 'expense' && t.date >= from && t.date <= to && budgetCovers(b, t))
     .reduce((a, t) => a + t.amount, 0);
   return { spent, left: b.amount - spent, ratio: b.amount ? spent / b.amount : 0 };
 }
@@ -523,7 +545,7 @@ export function runRecurring(): number {
           item: r.item,
           amount: r.amount,
           date: r.next,
-          note: '重複交易',
+          note: r.note ? `重複交易 · ${r.note}` : '重複交易',
           category: r.category,
           createdAt: Date.now(),
           auto: true,
@@ -541,4 +563,131 @@ export function runRecurring(): number {
     }
   });
   return created;
+}
+
+/* ------------------------------------------------------------------ */
+/* 匯入設定檔: adds budgets, goals, 重複交易, 借貸 and entries without  */
+/* touching anything already in the app.                              */
+/* ------------------------------------------------------------------ */
+
+export interface ImportBudget extends Omit<Budget, 'id'> { label?: string }
+export interface ImportRecurring extends Omit<Recurring, 'id' | 'walletId' | 'next'> {
+  /** Next date when the file knows it; otherwise the user picks one. */
+  next?: string;
+  /** What the source says about the date, shown when next is missing. */
+  hint?: string;
+}
+export type ImportGoal = Pick<Goal, 'name' | 'icon' | 'target' | 'saved'>;
+export type ImportLoan = Omit<Loan, 'id' | 'settled'>;
+export type ImportTx = Pick<Tx, 'item' | 'amount' | 'date' | 'note' | 'category'> & { kind: 'expense' | 'income' };
+
+export interface ImportFile {
+  app: 'coinforest';
+  kind: 'import';
+  version: 1;
+  title?: string;
+  budgets: ImportBudget[];
+  goals: ImportGoal[];
+  recurring: ImportRecurring[];
+  loans: ImportLoan[];
+  txs: ImportTx[];
+}
+
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isAmt = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1e10;
+const isStr = (v: unknown, max = 200): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+const optStr = (v: unknown, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 500) : []);
+
+/** Returns null when the text isn't an import file. Throws when it is one but is broken. */
+export function parseImport(text: string): ImportFile | null {
+  let raw: any;
+  try { raw = JSON.parse(text); } catch { return null; }
+  if (!raw || raw.app !== 'coinforest' || raw.kind !== 'import') return null;
+  if (raw.version !== 1) throw new Error('unknown import version');
+  const f: ImportFile = { app: 'coinforest', kind: 'import', version: 1, title: optStr(raw.title, 80) || undefined, budgets: [], goals: [], recurring: [], loans: [], txs: [] };
+  for (const b of list(raw.budgets)) {
+    if (!isStr(b?.category, 40) || !['week', 'month'].includes(b.period) || !isAmt(b.amount)) continue;
+    f.budgets.push({ category: b.category, period: b.period, amount: b.amount, label: optStr(b.label, 80) || undefined });
+  }
+  for (const g of list(raw.goals)) {
+    if (!isStr(g?.name, 40) || !isAmt(g.target)) continue;
+    f.goals.push({ name: g.name, icon: isStr(g.icon, 8) ? g.icon : '🎯', target: g.target, saved: typeof g.saved === 'number' && g.saved >= 0 ? g.saved : 0 });
+  }
+  for (const r of list(raw.recurring)) {
+    if (!isStr(r?.item, 60) || !isAmt(r.amount) || !['expense', 'income'].includes(r.kind) || !['daily', 'weekly', 'monthly', 'yearly'].includes(r.freq)) continue;
+    f.recurring.push({ kind: r.kind, item: r.item, amount: r.amount, category: optStr(r.category, 40), freq: r.freq, next: isDate(r.next) ? r.next : undefined, hint: optStr(r.hint, 80) || undefined, note: optStr(r.note, 80) || undefined });
+  }
+  for (const l of list(raw.loans)) {
+    if (!isStr(l?.person, 40) || !isAmt(l.amount) || !['lend', 'borrow'].includes(l.direction) || !isDate(l.date)) continue;
+    f.loans.push({ person: l.person, direction: l.direction, amount: l.amount, date: l.date, note: optStr(l.note, 120) });
+  }
+  for (const t of list(raw.txs)) {
+    if (!isStr(t?.item, 80) || !isAmt(t.amount) || !['expense', 'income'].includes(t.kind) || !isDate(t.date)) continue;
+    f.txs.push({ kind: t.kind, item: t.item, amount: t.amount, date: t.date, note: optStr(t.note, 120), category: optStr(t.category, 40) });
+  }
+  if (!f.budgets.length && !f.goals.length && !f.recurring.length && !f.loans.length && !f.txs.length) throw new Error('empty import');
+  return f;
+}
+
+/** Which items the app already has, so they aren't added twice. */
+export function importDupes(s: State, f: ImportFile) {
+  return {
+    goals: f.goals.map((g) => s.goals.some((x) => x.name === g.name)),
+    recurring: f.recurring.map((r) => s.recurring.some((x) => x.item === r.item && x.amount === r.amount && x.kind === r.kind)),
+    loans: f.loans.map((l) => s.loans.some((x) => x.person === l.person && x.amount === l.amount && x.direction === l.direction)),
+    txs: f.txs.map((t) => s.txs.some((x) => x.date === t.date && x.item === t.item && x.amount === t.amount && x.kind === t.kind)),
+  };
+}
+
+export interface ImportPick {
+  /** Index into budgets, or -1 for none. */
+  budget: number;
+  goals: boolean[];
+  /** The next date for each 重複交易, or null to leave it out. */
+  recurring: (string | null)[];
+  loans: boolean[];
+  txs: boolean;
+}
+
+export function applyImport(f: ImportFile, pick: ImportPick) {
+  const n = { budget: 0, goals: 0, recurring: 0, loans: 0, txs: 0 };
+  update((s) => {
+    const dup = importDupes(s, f);
+    const wallet = s.wallets.some((w) => w.id === s.settings.defaultWallet) ? s.settings.defaultWallet : s.wallets[0]?.id ?? DEFAULT_WALLET.id;
+    const cat = (id: string, kind: 'expense' | 'income') =>
+      s.categories.some((c) => c.id === id && c.kind === kind) ? id : kind === 'income' ? '其他收入' : '其他';
+    const b = f.budgets[pick.budget];
+    if (b) {
+      const category = b.category === '*' || b.category === VAR_BUDGET ? b.category : cat(b.category, 'expense');
+      s.budgets = s.budgets.filter((x) => !(x.category === category && x.period === b.period));
+      s.budgets.push({ id: uid(), category, period: b.period, amount: b.amount });
+      n.budget = 1;
+    }
+    f.goals.forEach((g, i) => {
+      if (!pick.goals[i] || dup.goals[i]) return;
+      s.goals.push({ id: uid(), ...g });
+      n.goals++;
+    });
+    const t0 = today();
+    f.recurring.forEach((r, i) => {
+      const next = pick.recurring[i];
+      if (!next || !isDate(next) || next < t0 || dup.recurring[i]) return;
+      s.recurring.push({ id: uid(), walletId: wallet, kind: r.kind, item: r.item, amount: r.amount, category: cat(r.category, r.kind), freq: r.freq, next, ...(r.note ? { note: r.note } : {}) });
+      n.recurring++;
+    });
+    f.loans.forEach((l, i) => {
+      if (!pick.loans[i] || dup.loans[i]) return;
+      s.loans.push({ id: uid(), ...l, settled: false });
+      n.loans++;
+    });
+    if (pick.txs) {
+      f.txs.forEach((t, i) => {
+        if (dup.txs[i]) return;
+        s.txs.push({ id: uid(), walletId: wallet, kind: t.kind, item: t.item, amount: t.amount, date: t.date, note: t.note, category: cat(t.category, t.kind), createdAt: toDate(t.date).getTime() + 12 * 3600e3 });
+        n.txs++;
+      });
+    }
+  });
+  return n;
 }

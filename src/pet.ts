@@ -1,4 +1,4 @@
-import { getState, update, streak, loggedDates, type PetState, type State, budgetStatus, categoryOf } from './store';
+import { getState, update, streak, loggedDates, type PetState, type State, budgetStatus, budgetLabel, categoryOf, totalBudget } from './store';
 import { clamp, pick, today } from './utils';
 import type { ArtSlot } from './store';
 import { daysBetween, makeAdventure, shouldLeave } from './adventure';
@@ -202,10 +202,10 @@ export function replyForTx(s: State, items: { item: string; amount: number; kind
   else if (first.kind === 'income') parts.push(pick(v.income(cat.id, cat.icon)));
   else parts.push(pick(v.cat[first.category] ?? v.catDefault));
   if (s.settings.showBudget) {
-    const b = s.budgets.find((b) => b.category === first.category) ?? s.budgets.find((b) => b.category === '*');
+    const b = s.budgets.find((b) => b.category === first.category) ?? totalBudget(s);
     if (b && first.kind === 'expense') {
       const st = budgetStatus(s, b);
-      const label = b.category === '*' ? '總預算' : `${b.category}預算`;
+      const label = budgetLabel(b);
       if (st.left < 0) parts.push(`⚠️ ${v.budgetOver(label, Math.round(-st.left))}`);
       else if (st.ratio > 0.8) parts.push(v.budgetLow(label, Math.round(st.left)));
       else parts.push(v.budgetOk(label, Math.round(st.left)));

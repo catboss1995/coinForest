@@ -571,3 +571,22 @@ h4 em { font-style: normal; font-weight: 400; font-size: 13px; }
 
 /* longer toasts can wrap */
 .toast { white-space: pre-line; border-radius: 18px; }
+
+/* 匯入設定檔 */
+.imp-group { margin: 14px 0 6px; }
+.imp-group h4 { margin: 0 0 6px; font-size: 15px; }
+.imp-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.imp-row > input { width: 20px; height: 20px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--brand); }
+.imp-row > span { flex: 1; min-width: 0; }
+.imp-row small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.imp-row > b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.imp-row.dim { opacity: 0.5; cursor: default; }
+.imp-rec { cursor: default; }
+.imp-date { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.imp-date input { padding: 4px 8px; font-size: 14px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink, inherit); }
+.imp-date em { font-style: normal; color: var(--brand-2); }
+.imp-details { margin-top: 6px; font-size: 14px; }
+.imp-details summary { cursor: pointer; color: var(--muted); padding: 4px 2px; }
+.imp-tx { display: flex; justify-content: space-between; gap: 10px; padding: 6px 2px; }
+.imp-tx small { display: block; color: var(--muted); font-size: 12px; }
+.imp-tx.dim { opacity: 0.45; text-decoration: line-through; }

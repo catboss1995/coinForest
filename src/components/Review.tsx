@@ -1,4 +1,4 @@
-import { AI_SUB, budgetStatus, categoryOf, periodRange, update, useStore, type State } from '../store';
+import { AI_SUB, budgetStatus, categoryOf, totalBudget, periodRange, update, useStore, type State } from '../store';
 import { addDays, addMonths, money, today, toDate } from '../utils';
 
 type Review = { key: string; kind: 'week' | 'month'; from: string; to: string; title: string };
@@ -76,7 +76,7 @@ export default function ReviewCard({ go }: { go: (t: string) => void }) {
     }
   } else {
     const rate = cur.inc > 0 ? Math.round(((cur.inc - cur.exp) / cur.inc) * 100) : null;
-    const total = s.budgets.find((b) => b.category === '*' && b.period === 'month');
+    const total = totalBudget(s, 'month');
     const subs = new Map<string, number>();
     for (const t of s.txs) if (t.kind === 'expense' && t.category === AI_SUB && t.date >= r.from && t.date <= r.to) subs.set(t.item, (subs.get(t.item) ?? 0) + t.amount);
     for (const rc of s.recurring) if (rc.category === AI_SUB && !subs.has(rc.item)) subs.set(rc.item, rc.amount);

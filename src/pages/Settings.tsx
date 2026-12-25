@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import Pet, { BOUNCE, type Bounce } from '../components/Pet';
 import { Field, Seg } from '../components/ui';
-import { ART_SLOTS, getState, resetState, restoreBackup, setArt, update, useArt, useStore, type ArtSlot } from '../store';
+import { ART_SLOTS, getState, parseImport, resetState, restoreBackup, setArt, update, useArt, useStore, type ArtSlot, type ImportFile } from '../store';
+import ImportSheet from '../components/ImportSheet';
 import { parseRule } from '../parser';
 import { backupAge, saveBackup } from '../components/Backup';
 import { download, fileToDataUrl, uid } from '../utils';
@@ -193,6 +194,7 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
   const settings = useStore((s) => s.settings);
   const name = useStore((s) => s.pet.name);
   const file = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState<ImportFile | null>(null);
   const lastBackup = useStore((s) => s.settings.lastBackup ?? 0);
   const toggle = (k: 'petReplies' | 'showBudget', label: string, desc: string) => (
     <label className="toggle">
@@ -256,6 +258,8 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
           </button>
           <small className="muted">手機上會跳出分享選單，可以存到 Google 雲端硬碟、傳到 LINE 或寄給自己。</small>
           <button className="btn ghost" onClick={() => file.current?.click()}>從備份還原</button>
+          <button className="btn ghost" onClick={() => file.current?.click()}>📥 匯入設定檔（只新增，不蓋掉）</button>
+          <small className="muted">匯入設定檔可以一次加入預算、存錢目標、重複交易和借貸，你已經記的帳不會變。</small>
           <button className="btn ghost" onClick={exportCsv}>匯出 CSV（Excel 可開）</button>
           <button className="btn ghost danger" onClick={() => { if (confirm('確定清除所有資料？此動作無法復原。')) { resetState(); toast('已重置'); } }}>清除所有資料</button>
         </div>
@@ -269,6 +273,17 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
             if (!f) return;
             try {
               const text = await f.text();
+              let imp: ImportFile | null;
+              try {
+                imp = parseImport(text);
+              } catch {
+                alert('這個匯入檔壞掉了，沒有可以加入的項目');
+                return;
+              }
+              if (imp) {
+                setImporting(imp);
+                return;
+              }
               if (getState().txs.length && !confirm('還原會用備份檔取代這支手機目前的資料，確定嗎？')) return;
               const r = restoreBackup(text);
               const when = r.savedAt ? `（${new Date(r.savedAt).toLocaleDateString('zh-TW')} 的備份）` : '';
@@ -281,7 +296,8 @@ export default function Settings({ toast }: { toast: (s: string) => void }) {
           }}
         />
       </section>
-      <p className="muted center">金幣森林 v0.4</p>
+      {importing && <ImportSheet file={importing} toast={toast} onClose={() => setImporting(null)} />}
+      <p className="muted center">金幣森林 v0.5</p>
     </div>
   );
 }

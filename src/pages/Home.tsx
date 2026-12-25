@@ -5,7 +5,7 @@ import { BackupNudge } from '../components/Backup';
 import { FeatherOffer, NestCard, ResistedLine, StoryCard } from '../components/Nest';
 import { voice } from '../voice';
 import { Bar, Sheet, WalletEditor } from '../components/ui';
-import { budgetStatus, getState, periodRange, streak, update, useStore, walletBalance, type Wallet } from '../store';
+import { budgetStatus, getState, totalBudget, periodRange, streak, update, useStore, walletBalance, type Wallet } from '../store';
 import { FOODS, feed, greeting, level, petMood, petThePet, stage, xpForLevel } from '../pet';
 import { SHOP } from '../shop';
 import { money, today } from '../utils';
@@ -36,7 +36,7 @@ export default function Home({ go, toast }: { go: (t: string) => void; toast: (s
     return { exp, inc };
   }, [s.txs, from, to]);
   const todaySpent = s.txs.filter((t) => t.date === today() && t.kind === 'expense').reduce((a, t) => a + t.amount, 0);
-  const total = s.budgets.find((b) => b.category === '*');
+  const total = totalBudget(s);
   const petRef = useRef<HTMLDivElement>(null);
   const coins = useCountUp(Math.floor(p.coins));
   const todayN = useCountUp(todaySpent);

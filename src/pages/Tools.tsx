@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Bar, CategoryPicker, Field, Seg, Sheet, WalletSelect } from '../components/ui';
-import { budgetStatus, categoryOf, getState, update, useStore, type Budget, type Goal, type Loan, type Recurring } from '../store';
+import { budgetStatus, categoryOf, getState, VAR_BUDGET, update, useStore, type Budget, type Goal, type Loan, type Recurring } from '../store';
 import { money, prettyDate, today, uid } from '../utils';
 import { monthResisted, undoResist } from '../savings';
 
@@ -37,7 +37,7 @@ function Budgets() {
       <p className="muted">設定每週或每月的上限，記帳時小動物會提醒你還剩多少。</p>
       {s.budgets.map((b) => {
         const st = budgetStatus(s, b);
-        const c = b.category === '*' ? { icon: '💰', id: '總預算' } : categoryOf(s, b.category);
+        const c = b.category === '*' ? { icon: '💰', id: '總預算' } : b.category === VAR_BUDGET ? { icon: '🌱', id: '變動支出' } : categoryOf(s, b.category);
         return (
           <button key={b.id} className="card list-card" onClick={() => setEdit(b)}>
             <div className="lc-head">
@@ -67,7 +67,9 @@ function BudgetEditor({ b, onClose }: { b: Budget; onClose: () => void }) {
       <div className="label">類別</div>
       <div className="chips">
         <button className={d.category === '*' ? 'on' : ''} onClick={() => setD({ ...d, category: '*' })}>💰 全部支出</button>
+        <button className={d.category === VAR_BUDGET ? 'on' : ''} onClick={() => setD({ ...d, category: VAR_BUDGET })}>🌱 變動支出</button>
       </div>
+      {d.category === VAR_BUDGET && <small className="muted">變動支出不算重複交易自動記的固定支出，只算你自己記的帳。</small>}
       <CategoryPicker kind="expense" value={d.category} onChange={(c) => setD({ ...d, category: c })} />
       <div className="btn-row">
         {exists && <button className="btn ghost danger" onClick={() => { update((s) => { s.budgets = s.budgets.filter((x) => x.id !== d.id); }); onClose(); }}>刪除</button>}
