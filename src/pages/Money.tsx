@@ -7,7 +7,7 @@ import { money, today, uid } from '../utils';
 import { burst, haptic } from '../fx';
 import { useCountUp } from '../hooks';
 import { isSub, monthStart, perMonth, planFor, recentSpend, runway, savings, simulate } from '../money/plan';
-import { CARD_DATES, CARDS, SITUATIONS, cardOf, matches, rateNum, rateText, ranked, type Card } from '../money/cards';
+import { CARD_DATES, CARDS, SITUATIONS, bestBase, canGet, cardOf, matches, rateNum, rateText, ranked, type Card } from '../money/cards';
 import { SHOPS, SOURCES, shopMatches } from '../money/shops';
 
 type Tab = 'plan' | 'cards' | 'shop';
@@ -82,7 +82,7 @@ function Plan({ toast }: { toast: (s: string) => void }) {
         </div>
         <p className="mp-note">
           {endedNow.length
-            ? `到${ym(m)}，${endedNow.map((r) => r.item).join('、')}已經不用再付，比這個月多 ${money(round(p0.fixed - p.fixed))} 可以花或存。`
+            ? `到 ${ym(m)}，${endedNow.map((r) => r.item).join('、')}已經不用再付，比這個月多 ${money(round(p0.fixed - p.fixed))} 可以花或存。`
             : '刷卡加現金都算在內，超過就會動用存款，往右拖月份，看看哪幾筆分期會繳完。'}
         </p>
         <label className="mp-slider">
@@ -325,16 +325,20 @@ function Cards() {
           const best = ranked(x, lv, has ? mine : undefined)[0];
           const top = ranked(x, lv)[0];
           const card = best && cardOf(best.card);
-          const better = has && top && (!best || rateNum(top.rate, lv) > rateNum(best.rate, lv)) ? top : null;
+          const fallback = has ? bestBase(mine) : undefined;
+          const mineRate = best ? rateNum(best.rate, lv) : !x.abroad && fallback ? fallback.base! : 0;
+          const better = has && top && rateNum(top.rate, lv) > mineRate ? top : null;
           return (
             <div key={x.name} className="mp-item">
-              <div className="mp-ih"><b>{x.name}</b>{best && <strong>{rateText(best, lv)}</strong>}</div>
+              <div className="mp-ih"><b>{x.name}</b>{best ? <strong>{rateText(best, lv)}</strong> : fallback && !x.abroad && <strong>{fallback.base}%</strong>}</div>
               {card ? (
                 <p><button className="mp-link" onClick={() => setInfo(card)}>{card.bank} {card.name}</button>{best.how && `｜${best.how}`}{card.y === 2026 && <em className="mp-old">2026 資料</em>}</p>
+              ) : fallback && !x.abroad ? (
+                <p>你的卡在這裡沒有加碼，刷一般消費回饋最高的<button className="mp-link" onClick={() => setInfo(fallback)}>{fallback.bank} {fallback.name}</button></p>
               ) : (
-                <p className="muted">你的卡沒有這個通路的加碼，刷一般消費回饋最高的那張就好。</p>
+                <p className="muted">你的卡在這裡都沒有加碼，刷海外回饋最高的那張就好。</p>
               )}
-              {better && <small className="muted">沒有的卡裡，{cardOf(better.card)?.bank} {cardOf(better.card)?.name} 是 {rateText(better, lv)}。</small>}
+              {better && <small className="muted">沒有的卡裡，{cardOf(better.card)?.bank} {cardOf(better.card)?.name}{canGet(better, lv)}。</small>}
             </div>
           );
         })}
