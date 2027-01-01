@@ -4,6 +4,7 @@ import Chat from './pages/Chat';
 import Ledger from './pages/Ledger';
 import Forest from './pages/Forest';
 import Tools from './pages/Tools';
+import Money from './pages/Money';
 import Settings, { Memory } from './pages/Settings';
 import Games from './games/Games';
 import Pet from './components/Pet';
@@ -17,6 +18,7 @@ const TABS = [
   { id: 'home', icon: '🏡', label: '家' },
   { id: 'chat', icon: '✏️', label: '記帳' },
   { id: 'ledger', icon: '📒', label: '明細' },
+  { id: 'money', icon: '💳', label: '理財' },
   { id: 'forest', icon: '🌳', label: '森林' },
   { id: 'tools', icon: '🧰', label: '工具' },
 ];
@@ -125,6 +127,7 @@ export default function App() {
       {tab === 'chat' && <Chat go={go} />}
       {tab === 'ledger' && <Ledger />}
       {tab === 'forest' && <Forest toast={toast} />}
+      {tab === 'money' && <Money toast={toast} />}
       {tab === 'tools' && <Tools toast={toast} />}
       {tab === 'settings' && <Settings toast={toast} />}
       {tab === 'games' && <Games toast={toast} />}

@@ -51,6 +51,8 @@ export interface Recurring {
   next: string;
   /** Shown on each entry it creates, e.g. which card pays it. */
   note?: string;
+  /** Date of the last payment (e.g. the final loan instalment). Nothing is logged after it. */
+  until?: string;
 }
 
 export interface Budget {
@@ -146,6 +148,16 @@ export interface Placement {
   cell: number;
 }
 
+/** 理財 page: which cards the user holds and what they ticked off. Kept on this device only. */
+export interface MoneyState {
+  cards: string[];
+  cubeLevel: 1 | 2 | 3;
+  /** Setup steps ticked off, as "cardId:index". */
+  done: string[];
+  /** Monthly everyday spending picked on the plan, 0 = not picked yet. */
+  spend: number;
+}
+
 export interface Settings {
   autoLearn: boolean;
   petReplies: boolean;
@@ -193,6 +205,7 @@ export interface State {
   stash: number;
   /** Days kept in the streak with a 羽毛. */
   patched: string[];
+  money: MoneyState;
   settings: Settings;
 }
 
@@ -266,6 +279,7 @@ const initialState = (): State => ({
   finds: [],
   stash: 0,
   patched: [],
+  money: { cards: [], cubeLevel: 1, done: [], spend: 0 },
   settings: { autoLearn: true, petReplies: true, showBudget: true, defaultWallet: DEFAULT_WALLET.id, fxRates: { ...DEFAULT_FX }, fxFee: 1.5, dismissed: [], bounce: 'normal', personality: 'gentle', lastBackup: 0, backupNag: 0 },
 });
 
@@ -281,6 +295,7 @@ function migrate(s: State): State {
     finds: s.finds ?? [],
     stash: s.stash ?? 0,
     patched: s.patched ?? [],
+    money: { ...base.money, ...(s.money ?? {}) },
     pet: { ...base.pet, ...s.pet },
     settings: { ...base.settings, ...s.settings, fxRates: { ...DEFAULT_FX, ...(s.settings?.fxRates ?? {}) } },
   };
@@ -532,12 +547,12 @@ export function budgetStatus(s: State, b: Budget) {
 export function runRecurring(): number {
   let created = 0;
   const t = today();
-  const due = state.recurring.some((r) => r.next <= t);
+  const due = state.recurring.some((r) => r.next <= t && (!r.until || r.next <= r.until));
   if (!due) return 0;
   update((s) => {
     for (const r of s.recurring) {
       let guard = 0;
-      while (r.next <= t && guard++ < 400) {
+      while (r.next <= t && (!r.until || r.next <= r.until) && guard++ < 400) {
         s.txs.push({
           id: uid(),
           walletId: r.walletId,
@@ -616,7 +631,7 @@ export function parseImport(text: string): ImportFile | null {
   }
   for (const r of list(raw.recurring)) {
     if (!isStr(r?.item, 60) || !isAmt(r.amount) || !['expense', 'income'].includes(r.kind) || !['daily', 'weekly', 'monthly', 'yearly'].includes(r.freq)) continue;
-    f.recurring.push({ kind: r.kind, item: r.item, amount: r.amount, category: optStr(r.category, 40), freq: r.freq, next: isDate(r.next) ? r.next : undefined, hint: optStr(r.hint, 80) || undefined, note: optStr(r.note, 80) || undefined });
+    f.recurring.push({ kind: r.kind, item: r.item, amount: r.amount, category: optStr(r.category, 40), freq: r.freq, next: isDate(r.next) ? r.next : undefined, hint: optStr(r.hint, 80) || undefined, note: optStr(r.note, 80) || undefined, until: isDate(r.until) ? r.until : undefined });
   }
   for (const l of list(raw.loans)) {
     if (!isStr(l?.person, 40) || !isAmt(l.amount) || !['lend', 'borrow'].includes(l.direction) || !isDate(l.date)) continue;
@@ -673,7 +688,7 @@ export function applyImport(f: ImportFile, pick: ImportPick) {
     f.recurring.forEach((r, i) => {
       const next = pick.recurring[i];
       if (!next || !isDate(next) || next < t0 || dup.recurring[i]) return;
-      s.recurring.push({ id: uid(), walletId: wallet, kind: r.kind, item: r.item, amount: r.amount, category: cat(r.category, r.kind), freq: r.freq, next, ...(r.note ? { note: r.note } : {}) });
+      s.recurring.push({ id: uid(), walletId: wallet, kind: r.kind, item: r.item, amount: r.amount, category: cat(r.category, r.kind), freq: r.freq, next, ...(r.note ? { note: r.note } : {}), ...(r.until ? { until: r.until } : {}) });
       n.recurring++;
     });
     f.loans.forEach((l, i) => {

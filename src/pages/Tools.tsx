@@ -257,53 +257,67 @@ function RecurringList() {
               <span>{c.icon} {r.item}<small>{FREQ[r.freq]}</small></span>
               <b className={r.kind === 'income' ? 'pos' : 'neg'}>{r.kind === 'income' ? '+' : '-'}{money(r.amount)}</b>
             </div>
-            <small className="muted">下次：{prettyDate(r.next)}</small>
+            <small className="muted">下次：{prettyDate(r.next)}{r.until && `・最後一期 ${r.until.replace(/-/g, '/')}`}</small>
           </button>
         );
       })}
       <button className="btn block ghost" onClick={() => setEdit({ id: uid(), walletId: s.settings.defaultWallet, kind: 'expense', item: '', amount: 0, category: '居家', freq: 'monthly', next: today() })}>
         ＋ 新增重複交易
       </button>
-      {edit && (
-        <Sheet title="重複交易" onClose={() => setEdit(null)}>
-          <Seg value={edit.kind} options={[['expense', '支出'], ['income', '收入']]} onChange={(k) => setEdit({ ...edit, kind: k, category: k === 'income' ? '薪水' : '居家' })} />
-          <Field label="項目"><input value={edit.item} onChange={(e) => setEdit({ ...edit, item: e.target.value })} placeholder="例如：房租" /></Field>
+      {edit && <RecurringEditor r={edit} onClose={() => setEdit(null)} />}
+    </>
+  );
+}
+
+/** Add or change one 重複交易. Also used by the 理財 page. */
+export function RecurringEditor({ r, onClose }: { r: Recurring; onClose: () => void }) {
+  const s = useStore((s) => s);
+  const [d, setD] = useState<Recurring>(r);
+  const set = (p: Partial<Recurring>) => setD((x) => ({ ...x, ...p }));
+  return (
+    <Sheet title={r.kind === 'income' ? '固定收入' : '固定支出'} onClose={onClose}>
+          <Seg value={d.kind} options={[['expense', '支出'], ['income', '收入']]} onChange={(k) => set({ kind: k, category: k === 'income' ? '薪水' : '居家' })} />
+          <Field label="項目"><input value={d.item} onChange={(e) => set({ item: e.target.value })} placeholder="例如：房租" /></Field>
           <div className="row2">
-            <Field label="金額"><input type="number" inputMode="decimal" value={edit.amount || ''} onChange={(e) => setEdit({ ...edit, amount: +e.target.value })} /></Field>
+            <Field label="金額"><input type="number" inputMode="decimal" value={d.amount || ''} onChange={(e) => set({ amount: +e.target.value })} /></Field>
             <Field label="頻率">
-              <select value={edit.freq} onChange={(e) => setEdit({ ...edit, freq: e.target.value as Recurring['freq'] })}>
+              <select value={d.freq} onChange={(e) => set({ freq: e.target.value as Recurring['freq'] })}>
                 {Object.entries(FREQ).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </Field>
           </div>
           <div className="row2">
-            <Field label="下次日期"><input type="date" value={edit.next} onChange={(e) => setEdit({ ...edit, next: e.target.value })} /></Field>
-            <Field label="錢包"><WalletSelect value={edit.walletId} onChange={(v) => setEdit({ ...edit, walletId: v })} /></Field>
+            <Field label="下次日期"><input type="date" value={d.next} onChange={(e) => set({ next: e.target.value })} /></Field>
+            <Field label="錢包"><WalletSelect value={d.walletId} onChange={(v) => set({ walletId: v })} /></Field>
           </div>
+          {d.kind === 'expense' && (
+            <Field label="最後一期（分期、貸款才填，沒有就留空）">
+              <input type="date" value={d.until ?? ''} min={d.next} onChange={(e) => set({ until: e.target.value || undefined })} />
+            </Field>
+          )}
           <div className="label">類別</div>
-          <CategoryPicker kind={edit.kind} value={edit.category} onChange={(c) => setEdit({ ...edit, category: c })} />
+          <CategoryPicker kind={d.kind} value={d.category} onChange={(c) => set({ category: c })} />
           <div className="btn-row">
-            {s.recurring.some((r) => r.id === edit.id) && (
-              <button className="btn ghost danger" onClick={() => { update((d) => { d.recurring = d.recurring.filter((r) => r.id !== edit.id); }); setEdit(null); }}>刪除</button>
+            {s.recurring.some((x) => x.id === d.id) && (
+              <button className="btn ghost danger" onClick={() => { update((st) => { st.recurring = st.recurring.filter((x) => x.id !== d.id); }); onClose(); }}>刪除</button>
             )}
             <button
               className="btn"
               onClick={() => {
-                if (!edit.item || !(edit.amount > 0)) return alert('請填項目和金額');
-                update((d) => {
-                  const i = d.recurring.findIndex((r) => r.id === edit.id);
-                  if (i >= 0) d.recurring[i] = edit;
-                  else d.recurring.push(edit);
+                if (!d.item || !(d.amount > 0)) return alert('請填項目和金額');
+                if (d.until && d.until < d.next) return alert('最後一期不能早於下次日期');
+                update((st) => {
+                  const i = st.recurring.findIndex((x) => x.id === d.id);
+                  if (i >= 0) st.recurring[i] = d;
+                  else st.recurring.push(d);
                 });
-                setEdit(null);
+                onClose();
               }}
             >
               儲存
             </button>
           </div>
         </Sheet>
-      )}
-    </>
   );
 }
 
